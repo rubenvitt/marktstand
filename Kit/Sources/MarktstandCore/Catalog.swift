@@ -1,7 +1,15 @@
+import Foundation
+
 /// Inhalt der Katalogdatei.
 public struct Catalog: Codable, Sendable {
     public var version: Int
     public var items: [CatalogItem]
+
+    /// Mitgelieferter Katalog. Nicht auf dem Hauptthread laden.
+    public static func bundled() throws -> Catalog {
+        guard let url = Bundle.module.url(forResource: "catalog", withExtension: "json") else { throw CocoaError(.fileNoSuchFile) }
+        return try JSONDecoder().decode(Catalog.self, from: Data(contentsOf: url))
+    }
 }
 
 /// Ein Artikel aus dem Katalog oder ein eigener Artikel. Das Bild heißt wie die `id`.

@@ -113,6 +113,7 @@ public final class ListStore: Sendable {
                 t.column("text", .text).notNull()
             }
         }
+        registerSmartMigration(&migrator)
         return migrator
     }()
 
