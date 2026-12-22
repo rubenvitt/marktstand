@@ -6,6 +6,7 @@ final class AcceptanceTests: XCTestCase {
     private let app = XCUIApplication()
 
     override func setUp() async throws {
+        try XCTSkipIf(UIDevice.current.userInterfaceIdiom == .pad, "Das iPad prüft WideTests")
         continueAfterFailure = false
     }
 
