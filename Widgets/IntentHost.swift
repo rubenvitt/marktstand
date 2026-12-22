@@ -9,5 +9,7 @@ enum IntentHost {
     static func write(_ action: @escaping @Sendable (ListStore) throws -> Void) async throws {
         try await read(action)
         ListStore.announceExternalChange()
+        // Von selbst lädt WidgetKit nur das angetippte Widget neu.
+        reloadWidgets()
     }
 }

@@ -156,7 +156,8 @@ Bei Abmeldung empfiehlt der Header, lokale Kontodaten zu löschen [B]. Ausblende
 - Gegen das Beenden mit `0xdead10cc`: in der App `beginBackgroundTask`, in der Extension `beginActivity` [B].
 - Dateischutz `completeUntilFirstUserAuthentication`, damit das Sperrbildschirm-Widget lesen kann [S]. Bei gesperrtem Gerät sind Widget-Knöpfe inaktiv, bis entsperrt wird [B].
 - Umgesetzt in `ListStore.withExisting`: Die Extension öffnet nur eine fertige Datenbank, sonst zeigt sie einen Hinweis. `performExpiringActivity` und GRDBs `observesSuspensionNotifications` geben Sperren vor dem Einfrieren frei, nur in der Extension.
-- Speicher der Extension im Simulator (iOS 27.0, mittleres und großes Widget, 25 Artikel): 18 MB, Spitze 20 MB [getestet]. Auf einem Gerät noch nicht gemessen.
+- Speicher der Extension im Simulator (iOS 27.0, mittleres und großes Widget, 26 Artikel, auch getönt): 17 bis 18 MB, Spitze 21 MB [getestet]. Auf einem Gerät noch nicht gemessen.
+- Offen: Die Listenwahl des Widgets kommt in der Simulator-Laufzeit 27.0 (24A5355p) als `nil` an, das Widget zeigt dann die zuletzt geöffnete Liste. Log: „ListEntity is not a registered AppEntity identifier“. Ein [Forenbeitrag](https://developer.apple.com/forums/thread/834793) meldet dasselbe für Xcode 27 Beta 1 [H], die Ursache ist hier nicht bewiesen. Auf einem Gerät prüfen.
 - App-Kurzbefehle laufen nur mit Team-Signatur, `linkd` weist sonst die App ab. Die einzelnen Aktionen laufen in der Kurzbefehle-App auch ad hoc signiert im Simulator [getestet].
 - Ein Satz wie „Milch und Eier auf die Einkaufsliste“ geht nicht in einem Zug: App-Kurzbefehle nehmen im Satz nur Entitäten und Aufzählungen an, keinen freien Text [B]. Siri fragt deshalb „Was fehlt?“.
 - Änderungen anderer aktualisieren das Widget nur im Budget von typisch 40 bis 70 Aktualisierungen am Tag [B].
