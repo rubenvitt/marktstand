@@ -1,0 +1,11 @@
+# Marktstand
+
+Native iOS-Einkaufsliste: sofort, offline, ohne Werbung, geteilt über iCloud. Kein eigener Server.
+
+Braucht iOS 26 und Xcode 27. Projektdatei erzeugen: `brew install xcodegen`, dann `make project`.
+
+- `make kit-test` prüft die Logik ohne Simulator
+- `make test` prüft alles im Simulator
+- `make device DEVICE=<Name>` baut signiert und installiert auf einem angeschlossenen iPhone
+
+Entscheidungen: [Teilen und Abgleich](docs/sync.md), [Preise](docs/preise.md), [Design-System](docs/design/design-system.md).

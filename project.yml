@@ -1,0 +1,86 @@
+# Erzeugt Marktstand.xcodeproj mit `make project` (xcodegen). Das .xcodeproj nicht einchecken.
+name: Marktstand
+
+options:
+  bundleIdPrefix: dev.rubeen
+  deploymentTarget:
+    # Liquid Glass gibt es ab 26; watchOS 27 schlösse ältere Uhren aus (docs/sync.md).
+    iOS: "26.0"
+  createIntermediateGroups: true
+  generateEmptyDirectories: true
+
+settings:
+  base:
+    DEVELOPMENT_TEAM: H95J852PKP
+    CODE_SIGN_STYLE: Automatic
+    MARKETING_VERSION: "0.1"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    DEAD_CODE_STRIPPING: YES
+
+packages:
+  Kit:
+    path: Kit
+
+targets:
+  Marktstand:
+    type: application
+    platform: iOS
+    sources:
+      - App
+    dependencies:
+      - package: Kit
+        product: MarktstandCore
+      - package: Kit
+        product: MarktstandStore
+      - package: Kit
+        product: MarktstandDesign
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.rubeen.marktstand
+        PRODUCT_NAME: Marktstand
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        ENABLE_PREVIEWS: YES
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Marktstand
+        CFBundleDevelopmentRegion: de
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        # Annahme von iCloud-Einladungen
+        CKSharingSupported: true
+        # CKSyncEngine braucht stille Pushes
+        UIBackgroundModes: [remote-notification]
+        ITSAppUsesNonExemptEncryption: false
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+    entitlements:
+      path: App/Marktstand.entitlements
+      properties:
+        aps-environment: development
+        com.apple.developer.icloud-services: [CloudKit]
+        com.apple.developer.icloud-container-identifiers:
+          - iCloud.dev.rubeen.marktstand
+        com.apple.security.application-groups:
+          - group.dev.rubeen.marktstand
+    scheme:
+      testTargets:
+        - MarktstandTests
+
+  MarktstandTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - AppTests
+    dependencies:
+      - target: Marktstand
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.rubeen.marktstand.tests
+        GENERATE_INFOPLIST_FILE: YES

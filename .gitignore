@@ -1,0 +1,16 @@
+# Projekt entsteht aus project.yml
+*.xcodeproj/
+.build/
+build/
+DerivedData/
+DerivedInfo/
+.swiftpm/
+xcuserdata/
+# Geheimnisse und lokale Daten
+.env
+.env.*
+*.p8
+*.sqlite*
+Config/Local.xcconfig
+.DS_Store
+__pycache__/
