@@ -48,7 +48,7 @@ struct ListScreen: View {
 
     private struct SearchInput: Equatable {
         var text: String
-        var known: UUID
+        var known: [UUID?]
     }
 
     private var openCount: Int { sections.reduce(0) { $0 + $1.entries.count } }
@@ -334,7 +334,7 @@ struct ListScreen: View {
         let request = suggestion.request
         return DenseItem(ItemContent(
             id: suggestion.id, name: request.name, quantity: request.initial?.text ?? "",
-            artwork: .named(library.artworkID(for: request.name)),
+            artwork: .of(library.artwork(for: request.name)),
             state: openEntry(named: request.name) == nil ? .available : .added)) { action(suggestion) }
             .accessibilityIdentifier("recent")
     }
@@ -373,7 +373,7 @@ struct ListScreen: View {
         let request = suggestion.request
         var content = SuggestionContent(
             id: suggestion.id, name: request.name, department: suggestion.department,
-            artwork: .named(library.artworkID(for: request.name)))
+            artwork: .of(library.artwork(for: request.name)))
         if let entry = openEntry(named: request.name) {
             let existing = entry.items[0].state.quantity
             content.status = entry.items.count > 1 ? "Steht mit \(entry.detail) drauf"

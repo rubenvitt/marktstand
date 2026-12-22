@@ -1,0 +1,47 @@
+import Foundation
+import GRDB
+import MarktstandCore
+
+/// Erzeugte Bilder und Abteilungen einer Liste, von diesem oder einem anderen Gerät.
+/// Für die Anzeige: eigene Kategorie des Artikels vor `category(for:corrections:index:)` vor `department(for:)`.
+public struct SmartResults: Equatable, Sendable {
+    private var values: [String: String] = [:]
+
+    public init() {}
+
+    fileprivate init(raw: [String: String]) {
+        // Ergebnisse kommen auch von anderen Geräten.
+        values = raw.filter { !$0.key.hasPrefix(EnrichmentKind.image.rawValue) || (try? checkIcon($0.value)) != nil }
+    }
+
+    /// Geprüftes SVG, `nil` für den Platzhalter.
+    public func svg(for article: String) -> String? { values[EnrichmentKind.image.recordName(for: article)] }
+
+    public func department(for article: String) -> Department? {
+        values[EnrichmentKind.category.recordName(for: article)].flatMap(Department.init(rawValue:))
+    }
+}
+
+extension GeneratedArticles {
+    public init(_ results: SmartResults) {
+        self.init(department: { results.department(for: $0) }, svg: { results.svg(for: $0) })
+    }
+}
+
+extension ListStore {
+    public func smartResults(in listID: String) -> AsyncValueObservation<SmartResults> {
+        ValueObservation.tracking { try Self.rawResults($0, listID: listID) }
+            .removeDuplicates().map(SmartResults.init(raw:)).values(in: db)
+    }
+
+    static func results(_ db: Database, listID: String) throws -> SmartResults { SmartResults(raw: try rawResults(db, listID: listID)) }
+
+    private static func rawResults(_ db: Database, listID: String) throws -> [String: String] {
+        // „Platzhalter behalten“ gilt sofort, auch bevor es in iCloud steht.
+        try Row.fetchAll(db, sql: """
+            SELECT id, result FROM enrichment WHERE listID = :list AND status = 'done' AND result IS NOT NULL
+              AND id NOT IN (SELECT id FROM smartJob WHERE listID = :list AND wish = 'placeholder')
+            """, arguments: ["list": listID]
+        ).reduce(into: [:]) { $0[$1["id"]] = $1["result"] }
+    }
+}

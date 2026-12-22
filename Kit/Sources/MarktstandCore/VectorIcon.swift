@@ -36,6 +36,8 @@ public struct IconShape: Hashable, Sendable {
 
 public struct SVGRejection: Error, Hashable {
     public let reason: String
+
+    public init(reason: String) { self.reason = reason }
 }
 
 /// Geprüftes Bild in absoluten Koordinaten einer Fläche von 96 × 96, Formen von hinten nach vorn.

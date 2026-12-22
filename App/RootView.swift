@@ -1,3 +1,4 @@
+import MarktstandCore
 import MarktstandStore
 import SwiftUI
 
@@ -7,6 +8,7 @@ struct RootView: View {
     @AppStorage("currentList") private var currentID = ""
     @State private var lists: [ShoppingList] = []
     @State private var showsLists = false
+    @State private var generated: (listID: String, articles: GeneratedArticles)?
 
     private var current: ShoppingList? { lists.first { $0.id == currentID } ?? lists.first }
 
@@ -23,14 +25,29 @@ struct RootView: View {
     }
 
     @ViewBuilder private var content: some View {
-        if let current, let library = model.library {
+        if let current, let library {
             ListScreen(model: model, list: current, library: library) { showsLists = true }
                 .id(current.id)
+                .task(id: current.id) { await observeGenerated(current.id) }
                 .sheet(isPresented: $showsLists) {
                     ListsSheet(model: model, lists: lists, currentID: current.id) { currentID = $0 }
                 }
         } else {
             Color(uiColor: .systemBackground).ignoresSafeArea()
+        }
+    }
+
+    private var library: ArticleLibrary? {
+        var library = model.library
+        if let generated, generated.listID == current?.id { library?.generated = generated.articles }
+        return library
+    }
+
+    private func observeGenerated(_ listID: String) async {
+        do {
+            for try await results in model.store.smartResults(in: listID) { generated = (listID, GeneratedArticles(results)) }
+        } catch {
+            model.store.addLog("Bilder und Abteilungen nicht lesbar", error: error)
         }
     }
 

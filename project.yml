@@ -30,6 +30,9 @@ targets:
     platform: iOS
     sources:
       - App
+      # Nur für die Auswertung im Vergleichsbildschirm, im Release ausgeschlossen.
+      - path: docs/testliste-unbekannt.json
+        buildPhase: resources
     dependencies:
       - package: Kit
         product: MarktstandCore
@@ -45,6 +48,9 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         ENABLE_PREVIEWS: YES
+      configs:
+        Release:
+          EXCLUDED_SOURCE_FILE_NAMES: testliste-unbekannt.json
     info:
       path: App/Info.plist
       properties:

@@ -6,7 +6,7 @@ public struct ListEntry: Identifiable, Hashable, Sendable {
     /// In der Reihenfolge des Hinzufügens, nie leer.
     public var items: [Item]
     public var department: Department
-    public var artworkID: String?
+    public var artwork: ArtworkSource?
 
     public var id: String { items[0].id }
     public var name: String { items[0].state.name }
@@ -44,7 +44,7 @@ public func sections(of items: [Item], library: ArticleLibrary) -> [ListSection]
         guard let items = groups[key], let first = items.first else { continue }
         let department = items.lazy.compactMap(\.state.category).first ?? library.department(for: first.state.name)
         departments[department, default: []].append(
-            ListEntry(items: items, department: department, artworkID: library.artworkID(for: first.state.name)))
+            ListEntry(items: items, department: department, artwork: library.artwork(for: first.state.name)))
     }
     return Department.allCases.compactMap { department in departments[department].map { ListSection(department: department, entries: $0) } }
 }

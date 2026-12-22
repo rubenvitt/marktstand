@@ -40,6 +40,15 @@ extension ListStore {
         }
     }
 
+    /// Eigene Abteilungen nach `articleKey`.
+    public func corrections() throws -> [String: Department] { try db.read(Self.corrections) }
+
+    private static func corrections(_ db: Database) throws -> [String: Department] {
+        try Row.fetchAll(db, sql: "SELECT * FROM correction").reduce(into: [:]) {
+            $0[$1["articleKey"]] = Department(rawValue: $1["department"])
+        }
+    }
+
     // MARK: - Beobachten
 
     public func articleData() -> AsyncValueObservation<ArticleData> {
@@ -50,9 +59,7 @@ extension ListStore {
                     SELECT id FROM list WHERE accountID IS NULL OR accountID = (SELECT accountID FROM engine WHERE scope = 'private'))
                 GROUP BY articleKey ORDER BY articleKey
                 """)
-            for row in try Row.fetchAll(db, sql: "SELECT * FROM correction") {
-                data.corrections[row["articleKey"]] = Department(rawValue: row["department"])
-            }
+            data.corrections = try Self.corrections(db)
             for row in try Row.fetchAll(db, sql: "SELECT * FROM usage") {
                 data.usage[row["articleKey"]] = ArticleUsage(
                     name: row["name"], count: row["count"], lastBought: row["lastBought"],

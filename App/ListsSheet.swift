@@ -159,7 +159,7 @@ private struct SettingsEntry: View {
     var body: some View {
         NavigationStack {
             List {
-                Section { Text("Hier gibt es noch nichts einzustellen.") }
+                NavigationLink("Bilder und Abteilungen") { SmartSettingsView(store: model.store, queue: model.smart) }
                 #if DEBUG
                 Section("Nur in Testversionen") {
                     Button("Abgleich testen") { showsSyncTest = true }

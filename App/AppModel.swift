@@ -1,5 +1,6 @@
 import CloudKit
 import MarktstandCore
+import MarktstandDesign
 import MarktstandStore
 import SwiftUI
 
@@ -8,6 +9,8 @@ final class AppModel {
     let store: ListStore
     /// `nil` ohne iCloud-Berechtigung, dann bleibt alles lokal.
     let cloud: (transport: CloudKitTransport, coordinator: SyncCoordinator)?
+    /// Bilder und Abteilungen für unbekannte Artikel, siehe docs/schluessel.md.
+    let smart: SmartQueue
     var message: String?
     /// Katalog samt eigenen Artikeln, Korrekturen und Käufen. `nil` nur in den ersten Millisekunden.
     private(set) var library: ArticleLibrary?
@@ -29,6 +32,10 @@ final class AppModel {
         cloud = (transport, coordinator)
         Task { await coordinator.start() }
         #endif
+        let store = store
+        smart = SmartQueue(
+            store: store, coordinator: cloud?.coordinator,
+            corrections: { (try? store.corrections()) ?? [:] }, icon: { Artwork.seedTexts[$0] })
         Task { await observeArticles() }
         checkAccount()
     }
@@ -85,7 +92,11 @@ final class AppModel {
 
     func sync() {
         guard let cloud else { return }
-        Task { await cloud.coordinator.syncNow() }
+        Task {
+            await cloud.coordinator.syncNow()
+            // Inzwischen kann die App im Hintergrund sein, dann soll kein bezahlter Aufruf mehr beginnen.
+            if UIApplication.shared.applicationState != .background { await smart.start() }
+        }
     }
 
     /// Der letzte Haken vor dem Einstecken des iPhones soll noch hinausgehen.
@@ -99,7 +110,9 @@ final class AppModel {
         }
         identifier = application.beginBackgroundTask { end() }
         Task {
+            async let stopped: Void = smart.suspend()
             await cloud.coordinator.syncNow()
+            await stopped
             end()
         }
     }

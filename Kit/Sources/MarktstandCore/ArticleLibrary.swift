@@ -37,10 +37,33 @@ public struct EntryDraft: Hashable, Sendable {
     public func requests(choosing suggestion: Suggestion) -> [ArticleRequest] { requests.dropLast() + [suggestion.request] }
 }
 
+/// Woher das Bild eines Artikels kommt.
+public enum ArtworkSource: Hashable, Sendable {
+    /// Mitgeliefert, nach Katalog-ID.
+    case catalog(String)
+    /// Von einem Modell gezeichnet, geprüftes SVG.
+    case drawn(String)
+}
+
+/// Von Modellen ergänzte Abteilungen und Bilder einer Liste.
+public struct GeneratedArticles: Sendable {
+    let version = UUID()
+    let department: @Sendable (String) -> Department?
+    let svg: @Sendable (String) -> String?
+
+    public init(department: @escaping @Sendable (String) -> Department?, svg: @escaping @Sendable (String) -> String?) {
+        self.department = department
+        self.svg = svg
+    }
+}
+
 /// Katalog, eigene Artikel, Korrekturen und Käufe in einem unveränderlichen Stand. Außerhalb des Hauptthreads bauen.
 public struct ArticleLibrary: Sendable {
     /// Ändert sich mit jedem Stand, damit die Oberfläche nicht den ganzen Index vergleichen muss.
-    public private(set) var version = UUID()
+    public var version: [UUID?] { [base, generated?.version] }
+    private var base = UUID()
+    /// Gilt nur für die gezeigte Liste.
+    public var generated: GeneratedArticles?
     private let catalog: [CatalogItem]
     private let catalogIndex: ArticleIndex
     private var index: ArticleIndex
@@ -60,7 +83,7 @@ public struct ArticleLibrary: Sendable {
     ///   - usage: Käufe nach `articleKey`.
     public func updated(knownNames: [String], corrections: [String: Department], usage: [String: ArticleUsage]) -> ArticleLibrary {
         var library = self
-        library.version = UUID()
+        library.base = UUID()
         library.corrections = corrections
         library.usage = usage
         var seen: Set<String> = []
@@ -78,13 +101,15 @@ public struct ArticleLibrary: Sendable {
 
     public var hasUsage: Bool { !usage.isEmpty }
 
-    /// Eigene Korrektur, Katalog, Wortregel, sonst „Sonstiges“.
+    /// Eigene Korrektur, Katalog, Wortregel, Modell, sonst „Sonstiges“.
     public func department(for name: String) -> Department {
-        category(for: name, corrections: corrections, index: catalogIndex)?.department ?? .other
+        category(for: name, corrections: corrections, index: catalogIndex)?.department ?? generated?.department(name) ?? .other
     }
 
-    /// Name des Bildes, für eigene Artikel gibt es keins.
-    public func artworkID(for name: String) -> String? { catalogIndex.item(named: name)?.id }
+    /// `nil` heißt Platzhalter.
+    public func artwork(for name: String) -> ArtworkSource? {
+        catalogIndex.item(named: name).map { .catalog($0.id) } ?? generated?.svg(name).map { .drawn($0) }
+    }
 
     /// „milch“ wird Milch, „Apfel“ Äpfel. Andere Synonyme bleiben stehen: Wer „Tabasco“ schreibt, will nicht irgendeine Chilisoße.
     public func canonicalName(for typed: String) -> String {

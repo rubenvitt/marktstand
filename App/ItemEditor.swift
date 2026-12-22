@@ -135,7 +135,7 @@ private struct ItemForm: View {
     var body: some View {
         EditorPage(department: department) {
             HStack(alignment: .center, spacing: 12) {
-                ItemImage(.named(library.artworkID(for: name)), size: 84)
+                ItemImage(.of(library.artwork(for: name)), size: 84)
                 TextField("Name", text: $name, axis: .vertical)
                     .typeRole(.name)
                     .frame(minHeight: 44)
@@ -177,6 +177,17 @@ private struct ItemForm: View {
             .accessibilityIdentifier("edit-department")
             .padding(.horizontal, Metrics.margin)
 
+            if canDraw {
+                EditorButton(hasDrawing ? "Bild neu zeichnen" : "Bild zeichnen", systemImage: "paintbrush") {
+                    draw { try await $0.redraw(article: $1, in: $2) }
+                }
+                if hasDrawing {
+                    EditorButton("Lieber die Papiertüte", systemImage: "bag") {
+                        draw { try await $0.keepPlaceholder(article: $1, in: $2) }
+                    }
+                }
+            }
+
             EditorButton("Von der Liste nehmen", systemImage: "trash") {
                 isDeleted = true
                 delete()
@@ -186,6 +197,26 @@ private struct ItemForm: View {
             guard !isDeleted, edited != item.state else { return }
             model.perform { try model.store.update(item, to: edited) }
         }
+    }
+
+    private var hasDrawing: Bool { if case .drawn = library.artwork(for: name) { true } else { false } }
+
+    /// Nur für Artikel ohne Katalogbild und mit Schlüssel. Ein neuer Name wird erst mit dem Schließen gespeichert.
+    private var canDraw: Bool {
+        if case .catalog = library.artwork(for: name) { return false }
+        return !isRenamed && (try? model.smart.hasKey(for: .claude)) == true
+    }
+
+    private func draw(_ action: @escaping @Sendable (SmartQueue, String, String) async throws -> Void) {
+        let (model, article, listID) = (model, item.state.name, item.listID)
+        Task {
+            do {
+                try await action(model.smart, article, listID)
+            } catch {
+                model.message = "Das Bild wurde nicht geändert."
+            }
+        }
+        dismiss()
     }
 
     @ViewBuilder private var quantityFields: some View {

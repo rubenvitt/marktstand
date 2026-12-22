@@ -1,3 +1,4 @@
+import MarktstandCore
 import MarktstandDesign
 import MarktstandStore
 
@@ -13,12 +14,18 @@ extension ShoppingList {
 extension ListEntry {
     func content(_ state: ItemContent.State = .listed) -> ItemContent {
         ItemContent(
-            id: id, name: name, quantity: detail, artwork: .named(artworkID), state: state)
+            id: id, name: name, quantity: detail, artwork: .of(artwork), state: state)
     }
 }
 
 extension Artwork {
-    static func named(_ id: String?) -> Artwork { id.flatMap(Artwork.seed) ?? .placeholder }
+    static func of(_ source: ArtworkSource?) -> Artwork {
+        switch source {
+        case .catalog(let id): .seed(id) ?? .placeholder
+        case .drawn(let svg): .svg(svg) ?? .placeholder
+        case nil: .placeholder
+        }
+    }
 }
 
 /// „1 Artikel“ und „6 Artikel“ lauten gleich, nur die Null braucht Worte.
