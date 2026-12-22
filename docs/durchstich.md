@@ -44,7 +44,7 @@ Zuerst testen: Darauf beruht der Schutz vor Doppelkäufen. Braucht die geteilte 
 
 ## 5. Löschen gegen Menge ändern
 
-- [ ] Beide offline. A löscht Käse, B erhöht die Menge auf 3. Erst A online, dann B. **Erwartet:** Käse bleibt auf beiden mit Menge 3. Mindestens ein Gerät zeigt „Wurde gelöscht und gleichzeitig geändert“.
+- [ ] Beide offline. A löscht Käse, B erhöht die Menge auf 3. Erst A online, dann B. **Erwartet:** Käse bleibt auf beiden mit Menge 3. Mindestens ein Gerät zeigt „Wurde gelöscht und gleichzeitig geändert, darum steht es noch hier.“.
 - [ ] Mit Eiern wiederholen, diesmal erst B online. **Erwartet:** gleich.
 
 ## 6. Beide fügen dasselbe hinzu

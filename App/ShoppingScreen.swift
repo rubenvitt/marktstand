@@ -17,7 +17,7 @@ struct ShoppingScreen: View {
     /// Folgt `inCart` 0,8 s nach dem letzten Tipp. Nur danach richten sich Größen und Streifen.
     @State private var settled: Set<String> = []
     @State private var settledDepartment: Department?
-    @State private var lastTap: (id: String, department: Department)?
+    @State private var lastTap: (id: String, department: Department, isCurrent: Bool)?
     @State private var expanded: Set<Department> = []
     @State private var finished = 0
     @State private var frames = RowFrames()
@@ -97,7 +97,7 @@ struct ShoppingScreen: View {
             DepartmentBand(section.department, edge: edge, title: isDone ? nil : section.department.title, isLast: isLast) {
                 if let entry = section.entries.first(where: { $0.id == current }) {
                     tracked(entry) {
-                        CurrentItem(entry.content(entry.isOpen ? .open : .inCart), isDense: trip.isDense) { toggle(entry, in: section) }
+                        CurrentItem(entry.content(entry.isOpen ? .open : .inCart), isDense: trip.isDense) { toggle(entry, in: section, isCurrent: true) }
                             .accessibilityIdentifier("current")
                     }
                     .transition(Motion.itemGrowth(reduceMotion: reduceMotion))
@@ -125,8 +125,8 @@ struct ShoppingScreen: View {
             .id(entry.id)
     }
 
-    private func toggle(_ entry: ListEntry, in section: ListSection) {
-        lastTap = (entry.id, section.department)
+    private func toggle(_ entry: ListEntry, in section: ListSection, isCurrent: Bool = false) {
+        lastTap = (entry.id, section.department, isCurrent)
         model.perform {
             if entry.isOpen {
                 try model.store.check(entry.items)
@@ -145,14 +145,24 @@ struct ShoppingScreen: View {
             settledDepartment = tap?.department ?? settledDepartment
         }
         lastTap = nil
-        guard let tap, let frame = frames.rows[tap.id], frames.viewport > frame.height else { return }
-        let isDone = sections.first { $0.department == tap.department }?.isDone == true && !expanded.contains(tap.department)
-        let anchor = UnitPoint(x: 0, y: min(max(frame.minY / (frames.viewport - frame.height), 0), 1))
+        guard let tap, let frame = frames.rows[tap.id], let section = sections.first(where: { $0.department == tap.department })
+        else { return }
+        // Was nach dem Umbau an der Stelle des Fingers stehen soll: die Reihe selbst, der Streifen einer fertigen
+        // Abteilung oder nach dem Haken am großen Artikel der nächste große.
+        let target: (id: AnyHashable, height: CGFloat)
+        if section.isDone {
+            guard !expanded.contains(tap.department) else { return }
+            target = (tap.department, FinishedDepartmentStrip.minHeight)
+        } else if tap.isCurrent, let next = section.entries.first(where: { !inCart.contains($0.id) }) {
+            target = (next.id, frame.height)
+        } else {
+            target = (tap.id, frame.height)
+        }
+        guard frames.viewport > target.height else { return }
+        let anchor = UnitPoint(x: 0, y: min(max(frame.minY / (frames.viewport - target.height), 0), 1))
         // Erst im nächsten Durchlauf: `scrollTo` rechnet sonst noch mit der alten Anordnung.
         DispatchQueue.main.async {
-            withAnimation(Motion.layout(reduceMotion: reduceMotion)) {
-                if isDone { proxy.scrollTo(tap.department, anchor: anchor) } else { proxy.scrollTo(tap.id, anchor: anchor) }
-            }
+            withAnimation(Motion.layout(reduceMotion: reduceMotion)) { proxy.scrollTo(target.id, anchor: anchor) }
         }
     }
 }

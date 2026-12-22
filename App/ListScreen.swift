@@ -202,9 +202,9 @@ struct ListScreen: View {
     @ViewBuilder private func tile(_ entry: ListEntry, spansRow: Bool) -> some View {
         Group {
             if arrangement.isDense {
-                DenseItem(entry.content()) { editing = entry }
+                DenseItem(entry.content()) { edit(entry) }
             } else {
-                LargeItem(entry.content(), spansRow: spansRow) { editing = entry }
+                LargeItem(entry.content(), spansRow: spansRow) { edit(entry) }
             }
         }
         .accessibilityIdentifier("item")
@@ -237,7 +237,7 @@ struct ListScreen: View {
                 NoticeLine("Nicht abgeglichen, nur auf diesem iPhone: \(blocked.map(\.state.name).joined(separator: ", ")).")
             }
             ForEach(noted.prefix(3)) { item in
-                NoticeLine("\(item.state.name): \(item.notice?.replacing("\n", with: ". ") ?? "")", actionTitle: "Verstanden") {
+                NoticeLine("\(item.state.name): \(item.notice?.replacing("\n", with: " ") ?? "")", actionTitle: "Verstanden") {
                     model.perform { try model.store.dismissNotice(itemID: item.id, in: list.id) }
                 }
             }
@@ -488,6 +488,10 @@ struct ListScreen: View {
     private func delete(_ items: [Item]) {
         guard let first = items.first else { return }
         act("\(first.state.name) von der Liste genommen", on: items) { try model.store.delete(items) }
+    }
+
+    private func edit(_ entry: ListEntry) {
+        if list.isWritable { editing = entry } else { model.message = "Diese Liste ist schreibgeschützt." }
     }
 
     private func openSharing() {

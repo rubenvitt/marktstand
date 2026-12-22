@@ -192,6 +192,7 @@ public struct DepartmentLabel: View {
 
 /// Fertige Abteilung im Einkaufsmodus, zugeklappt auf einen Streifen.
 public struct FinishedDepartmentStrip: View {
+    public static let minHeight: CGFloat = 66
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let department: Department
@@ -231,7 +232,7 @@ public struct FinishedDepartmentStrip: View {
             .typeRole(.section)
             .padding(.horizontal, Metrics.margin)
             .padding(.top, 8)
-            .frame(maxWidth: .infinity, minHeight: 66)
+            .frame(maxWidth: .infinity, minHeight: Self.minHeight)
             .contentShape(.rect)
         }
         .buttonStyle(.plain)

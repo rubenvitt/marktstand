@@ -156,6 +156,27 @@ final class AcceptanceTests: XCTestCase {
         attachScreenshot("zugeklappt")
     }
 
+    /// Der große Haken wandert nicht: So hakt man eine Abteilung mit dem Daumen an einer Stelle ab.
+    func testLargeCheckKeepsItsPlace() {
+        launch(reset: true, sample: "dicht")
+        XCTAssertTrue(app.buttons["Einkaufen"].waitForExistence(timeout: 10))
+        app.buttons["Einkaufen"].tap()
+        XCTAssertTrue(app.staticTexts["0 von 25"].waitForExistence(timeout: 5))
+        app.swipeUp(velocity: .slow)
+        item("Butter", in: "shopping-item").tap()
+        sleep(2)
+        let current = items("current").firstMatch
+        var (label, place) = (current.label, current.frame.minY)
+        for _ in 0..<2 {
+            current.tap()
+            sleep(2)
+            XCTAssertNotEqual(current.label, label)
+            XCTAssertTrue(current.isHittable)
+            XCTAssertEqual(current.frame.minY, place, accuracy: 3)
+            (label, place) = (current.label, current.frame.minY)
+        }
+    }
+
     /// Tippen und Suche, gemessen über die Signposts der App. Aussagekräftig nur auf einem Gerät.
     func testTypingPerformance() {
         launch(reset: true, sample: "dicht")
