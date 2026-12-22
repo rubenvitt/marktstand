@@ -33,22 +33,21 @@ final class AppModel {
 
     init() throws {
         #if DEBUG
-        store = try SampleData.openTestStore() ?? ListStore.open(appGroup: appGroup)
+        store = try SampleData.openTestStore() ?? Platform.openStore()
         #else
-        store = try ListStore.open(appGroup: appGroup)
+        store = try Platform.openStore()
         #endif
         showsPrices = UserDefaults.standard.object(forKey: ListStore.showsPricesKey) as? Bool ?? true
-        #if targetEnvironment(simulator)
-        // shortcut: Unsignierte Builds stürzen bei `CKContainer` ab. Für iCloud im Simulator einen signierten Build unterscheiden.
-        cloud = nil
-        canStartWithoutCloud = true
-        starting = nil
-        #else
-        let transport = CloudKitTransport(containerIdentifier: "iCloud.dev.rubeen.marktstand")
-        let coordinator = SyncCoordinator(store: store, transport: transport)
-        cloud = (transport, coordinator)
-        starting = Task { await coordinator.start() }
-        #endif
+        if Platform.canUseCloud {
+            let transport = CloudKitTransport(containerIdentifier: "iCloud.dev.rubeen.marktstand")
+            let coordinator = SyncCoordinator(store: store, transport: transport)
+            cloud = (transport, coordinator)
+            starting = Task { await coordinator.start() }
+        } else {
+            cloud = nil
+            canStartWithoutCloud = true
+            starting = nil
+        }
         let store = store
         smart = SmartQueue(
             store: store, coordinator: cloud?.coordinator,
@@ -76,7 +75,7 @@ final class AppModel {
         do {
             for try await _ in store.glanceChanges() {
                 // Beim Start im Hintergrund hat sich noch nichts geändert, und dort kostet es das Tagesbudget.
-                if !isFirst || UIApplication.shared.applicationState != .background { reloadWidgets() }
+                if !isFirst || !Platform.isInBackground { reloadWidgets() }
                 isFirst = false
                 MarktstandShortcuts.updateAppShortcutParameters()
             }
@@ -87,13 +86,7 @@ final class AppModel {
 
     /// Schreibt für Siri oder ein Widget und gleicht sofort ab, auch wenn iOS die App nur dafür im Hintergrund gestartet hat.
     func performIntent<T>(_ action: (ListStore) throws -> T) throws -> T {
-        let application = UIApplication.shared
-        var identifier = UIBackgroundTaskIdentifier.invalid
-        func end() {
-            application.endBackgroundTask(identifier)
-            identifier = .invalid
-        }
-        identifier = application.beginBackgroundTask { end() }
+        let end = Platform.beginBackgroundTime()
         let result = Result { try action(store) }
         Task {
             await starting?.value
@@ -129,7 +122,7 @@ final class AppModel {
     }
 
     private static let signedOutNotice =
-        "Ohne iCloud-Anmeldung bleiben deine Listen nur auf diesem iPhone. Zum Teilen melde dich in den iOS-Einstellungen an."
+        "Ohne iCloud-Anmeldung bleiben deine Listen nur auf diesem \(Platform.device). Zum Teilen melde dich in den \(Platform.systemSettings) an."
 
     /// Führt eine lokale Änderung aus und zeigt Fehler an, statt sie zu verschlucken.
     func perform(_ action: () throws -> Void) {
@@ -149,20 +142,14 @@ final class AppModel {
             guard let cloud else { return }
             await cloud.coordinator.syncNow()
             // Inzwischen kann die App im Hintergrund sein, dann soll kein bezahlter Aufruf mehr beginnen.
-            if UIApplication.shared.applicationState != .background { await smart.start() }
+            if !Platform.isInBackground { await smart.start() }
         }
     }
 
     /// Der letzte Haken vor dem Einstecken des iPhones soll noch hinausgehen.
     func syncInBackground() {
         guard let cloud else { return }
-        let application = UIApplication.shared
-        var identifier = UIBackgroundTaskIdentifier.invalid
-        func end() {
-            application.endBackgroundTask(identifier)
-            identifier = .invalid
-        }
-        identifier = application.beginBackgroundTask { end() }
+        let end = Platform.beginBackgroundTime()
         Task {
             async let stopped: Void = smart.suspend()
             await cloud.coordinator.syncNow()

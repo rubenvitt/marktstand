@@ -69,6 +69,7 @@ struct ReadListIntent: AppIntent {
     }
 }
 
+#if os(iOS)
 struct StartShoppingIntent: AppIntent {
     static let title: LocalizedStringResource = "Einkauf starten"
     static let description = IntentDescription("Öffnet die Einkaufsliste im Einkaufsmodus.")
@@ -87,6 +88,7 @@ struct StartShoppingIntent: AppIntent {
         return .result()
     }
 }
+#endif
 
 /// Jeder Satz braucht den Namen der App. „Einkaufsliste“ ist ihr zweiter Name (`INAlternativeAppNames`).
 struct MarktstandShortcuts: AppShortcutsProvider {
@@ -111,6 +113,7 @@ struct MarktstandShortcuts: AppShortcutsProvider {
                 "Was steht auf \(\.$list) in \(.applicationName)",
             ],
             shortTitle: "Liste vorlesen", systemImageName: "list.bullet")
+        #if os(iOS)
         AppShortcut(
             intent: StartShoppingIntent(),
             phrases: [
@@ -120,5 +123,6 @@ struct MarktstandShortcuts: AppShortcutsProvider {
                 "Einkauf starten mit \(\.$list) in \(.applicationName)",
             ],
             shortTitle: "Einkauf starten", systemImageName: "cart")
+        #endif
     }
 }

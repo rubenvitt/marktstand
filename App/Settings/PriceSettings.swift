@@ -19,7 +19,7 @@ struct PriceSettings: View {
         } header: {
             Text("Preise")
         } footer: {
-            Text("Preise trägst du selbst am Artikel ein. Sie bleiben auf diesem iPhone, auch wenn du die Anzeige ausschaltest.")
+            Text("Preise trägst du selbst am Artikel ein. Sie bleiben auf diesem \(Platform.device), auch wenn du die Anzeige ausschaltest.")
         }
     }
 }

@@ -47,7 +47,7 @@ struct CheckEntryIntent: AppIntent {
     init(_ entry: ListEntry) { marks = entry.items.map { ItemMark($0).text } }
 
     /// Im Prozess der App gleicht sie den Haken sofort ab. Unter iOS 26 schreibt das Widget selbst, abgeglichen wird beim nächsten Start.
-    @available(iOS 27, *)
+    @available(iOS 27, macOS 27, *)
     static var allowedExecutionTargets: IntentExecutionTargets { .main }
 
     func perform() async throws -> some IntentResult {

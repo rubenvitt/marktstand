@@ -67,6 +67,7 @@ struct PriceDraft {
     }
 }
 
+#if os(iOS)
 struct PriceFields: View {
     private enum Field { case amount, pack }
 
@@ -170,3 +171,4 @@ struct PriceFields: View {
         return "\(quantity?.text ?? "Ohne Menge"): \(packs == 1 ? "1 Packung" : "\(packs) Packungen"), \(priceText(cents: cost))"
     }
 }
+#endif

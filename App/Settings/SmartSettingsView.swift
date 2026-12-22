@@ -17,7 +17,7 @@ struct SmartSettingsView: View {
                 limit(status)
                 usage(status)
             }
-            #if DEBUG
+            #if DEBUG && os(iOS)
             Section("Entwicklung") {
                 NavigationLink("Modelle vergleichen") { ComparisonView(queue: queue) }
             }
@@ -196,8 +196,8 @@ private extension SmartService {
 
     var privacy: String {
         switch self {
-        case .jev: "Für Artikel, die die App nicht kennt, gehen der Name und bis zu fünf ähnliche eigene Zuordnungen an TypeSafe, sonst nichts. Der Schlüssel bleibt auf diesem iPhone."
-        case .claude: "Für Artikel ohne Bild gehen Name und Abteilung an Anthropic, sonst nichts. Das Bild sehen alle, die die Liste teilen. Der Schlüssel bleibt auf diesem iPhone."
+        case .jev: "Für Artikel, die die App nicht kennt, gehen der Name und bis zu fünf ähnliche eigene Zuordnungen an TypeSafe, sonst nichts. Der Schlüssel bleibt auf diesem \(Platform.device)."
+        case .claude: "Für Artikel ohne Bild gehen Name und Abteilung an Anthropic, sonst nichts. Das Bild sehen alle, die die Liste teilen. Der Schlüssel bleibt auf diesem \(Platform.device)."
         }
     }
 }

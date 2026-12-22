@@ -9,7 +9,12 @@ let appGroup = "group.dev.rubeen.marktstand"
 enum SharedState {
     static let currentListKey = "currentList"
     // `UserDefaults` ist selbst threadsicher.
+    #if os(macOS)
+    /// Ohne Widgets braucht der Mac keine App Group, und schon der Zugriff darauf löste eine Rückfrage des Systems aus.
+    nonisolated(unsafe) static let defaults = UserDefaults.standard
+    #else
     nonisolated(unsafe) static let defaults = UserDefaults(suiteName: appGroup) ?? .standard
+    #endif
 
     /// Zuletzt geöffnete Liste.
     static var currentList: String? { defaults.string(forKey: currentListKey) }
