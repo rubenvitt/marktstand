@@ -1,10 +1,12 @@
+#if DEBUG
 import CloudKit
+import MarktstandCore
 import MarktstandStore
 import SwiftUI
 
-/// Ungestalteter Testbildschirm für den Durchstich, siehe docs/durchstich.md. Weicht der echten Oberfläche.
+/// Ungestalteter Testbildschirm für den Durchstich, siehe docs/durchstich.md. Erreichbar über Listen → Einstellungen.
 struct SyncTestView: View {
-    @Bindable var model: AppModel
+    let model: AppModel
     @State private var lists: [ShoppingList] = []
     @State private var newName = ""
 
@@ -50,8 +52,7 @@ struct SyncTestView: View {
                 for try await lists in model.store.lists() { self.lists = lists }
             } catch { model.message = "Listen nicht lesbar." }
         }
-        .alert("Hinweis", isPresented: Binding { model.message != nil } set: { if !$0 { model.message = nil } }) {
-        } message: { Text(model.message ?? "") }
+        .messageAlert(model)
     }
 }
 
@@ -194,41 +195,4 @@ private struct LogView: View {
         }
     }
 }
-
-private struct SharingView: UIViewControllerRepresentable {
-    let share: CKShare
-    let container: CKContainer
-    let store: ListStore
-
-    func makeUIViewController(context: Context) -> UICloudSharingController {
-        let controller = UICloudSharingController(share: share, container: container)
-        controller.availablePermissions = [.allowPrivate, .allowReadWrite]
-        controller.delegate = context.coordinator
-        return controller
-    }
-
-    func updateUIViewController(_ controller: UICloudSharingController, context: Context) {}
-    func makeCoordinator() -> Coordinator { Coordinator(title: share[CKShare.SystemFieldKey.title] as? String, store: store) }
-
-    final class Coordinator: NSObject, UICloudSharingControllerDelegate {
-        let title: String?
-        let store: ListStore
-        init(title: String?, store: ListStore) {
-            self.title = title
-            self.store = store
-        }
-        func itemTitle(for controller: UICloudSharingController) -> String? { title }
-        func cloudSharingController(_ controller: UICloudSharingController, failedToSaveShareWithError error: any Error) {
-            store.addLog("Freigabe nicht gespeichert", error: error)
-        }
-    }
-}
-
-private extension ShoppingList {
-    var summary: String {
-        if status == .removed { return "Kein Zugriff mehr" }
-        if accountID == nil { return "Nur auf diesem Gerät" }
-        if readOnly { return "Geteilt, nur lesen" }
-        return scope == .shared ? "Geteilt von jemand anderem" : isShared ? "Von dir geteilt" : "In iCloud"
-    }
-}
+#endif

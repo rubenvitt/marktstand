@@ -1,4 +1,5 @@
 import CloudKit
+import MarktstandCore
 import MarktstandStore
 import SwiftUI
 
@@ -8,9 +9,17 @@ final class AppModel {
     /// `nil` ohne iCloud-Berechtigung, dann bleibt alles lokal.
     let cloud: (transport: CloudKitTransport, coordinator: SyncCoordinator)?
     var message: String?
+    /// Katalog samt eigenen Artikeln, Korrekturen und Käufen. `nil` nur in den ersten Millisekunden.
+    private(set) var library: ArticleLibrary?
+    /// Erklärt in einem Satz, warum gerade nichts abgeglichen wird.
+    private(set) var cloudNotice: String?
 
     init() throws {
+        #if DEBUG
+        store = try SampleData.openTestStore() ?? ListStore.open(appGroup: "group.dev.rubeen.marktstand")
+        #else
         store = try ListStore.open(appGroup: "group.dev.rubeen.marktstand")
+        #endif
         #if targetEnvironment(simulator)
         // shortcut: Unsignierte Builds stürzen bei `CKContainer` ab. Für iCloud im Simulator einen signierten Build unterscheiden.
         cloud = nil
@@ -20,7 +29,48 @@ final class AppModel {
         cloud = (transport, coordinator)
         Task { await coordinator.start() }
         #endif
+        Task { await observeArticles() }
+        checkAccount()
     }
+
+    private func observeArticles() async {
+        let store = store
+        let base = await Task.detached(priority: .userInitiated) {
+            do {
+                return ArticleLibrary(catalog: try Catalog.bundled().items)
+            } catch {
+                store.addLog("Katalog nicht lesbar", error: error)
+                return ArticleLibrary(catalog: [])
+            }
+        }.value
+        do {
+            for try await data in store.articleData() {
+                library = await Task.detached(priority: .userInitiated) {
+                    base.updated(knownNames: data.knownNames, corrections: data.corrections, usage: data.usage)
+                }.value
+            }
+        } catch {
+            store.addLog("Artikelwissen nicht lesbar", error: error)
+            library = library ?? base
+        }
+    }
+
+    func checkAccount() {
+        guard let cloud else {
+            cloudNotice = Self.signedOutNotice
+            return
+        }
+        Task {
+            cloudNotice = switch try? await cloud.transport.container.accountStatus() {
+            case .available: nil
+            case .noAccount: Self.signedOutNotice
+            default: "iCloud ist gerade nicht erreichbar. Alles ist gespeichert und wird später abgeglichen."
+            }
+        }
+    }
+
+    private static let signedOutNotice =
+        "Ohne iCloud-Anmeldung bleiben deine Listen nur auf diesem iPhone. Zum Teilen melde dich in den iOS-Einstellungen an."
 
     /// Führt eine lokale Änderung aus und zeigt Fehler an, statt sie zu verschlucken.
     func perform(_ action: () throws -> Void) {
@@ -67,7 +117,14 @@ final class AppModel {
     }
 
     func share(for list: ShoppingList) async -> CKShare? {
-        guard let cloud else { return nil }
+        guard list.scope == .private else {
+            message = "Einladen kann nur, wer die Liste angelegt hat."
+            return nil
+        }
+        guard let cloud, cloudNotice == nil else {
+            message = cloudNotice
+            return nil
+        }
         do {
             return try await cloud.transport.share(listID: list.id, coordinator: cloud.coordinator)
         } catch {

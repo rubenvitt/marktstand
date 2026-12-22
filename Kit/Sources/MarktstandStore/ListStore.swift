@@ -113,6 +113,7 @@ public final class ListStore: Sendable {
                 t.column("text", .text).notNull()
             }
         }
+        registerArticleMigration(&migrator)
         return migrator
     }()
 
@@ -252,7 +253,7 @@ public final class ListStore: Sendable {
         }
     }
 
-    private static func requireWritable(_ db: Database, _ listID: String) throws {
+    static func requireWritable(_ db: Database, _ listID: String) throws {
         guard let list = try ShoppingList.fetchOne(db, key: listID) else { throw StoreError.notFound }
         guard list.isWritable else { throw StoreError.notWritable }
     }

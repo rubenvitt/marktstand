@@ -624,18 +624,18 @@ extension CloudScope {
 }
 
 extension MergeNotice {
+    /// Ganze Sätze, die nach dem Artikelnamen stehen. `other` ist der Wert, der sich nicht durchgesetzt hat.
     var text: String {
         switch self {
-        case .quantity(let other): "Andere Menge: \(Self.text(other))"
-        case .checkedDespiteNewQuantity(let other): "Abgehakt, aber jemand hat die Menge geändert: \(Self.text(other))"
-        case .name(let other): "Anderer Name: \(other)"
-        case .category(let other): "Andere Abteilung: \(other?.title ?? "keine")"
-        case .note(let other): "Andere Notiz: \(other)"
-        case .keptDespiteDeletion: "Wurde gelöscht und gleichzeitig geändert"
+        case .quantity(let other?): "Zwei haben gleichzeitig die Menge geändert, die andere war \(other.text)."
+        case .quantity(nil): "Zwei haben gleichzeitig die Menge geändert, einmal wurde sie entfernt."
+        case .checkedDespiteNewQuantity(let other?): "Schon abgehakt, aber jemand wollte noch \(other.text)."
+        case .checkedDespiteNewQuantity(nil): "Schon abgehakt, aber jemand hat noch die Menge entfernt."
+        case .name(let other): "Zwei haben gleichzeitig den Namen geändert, der andere war „\(other)“."
+        case .category(let other?): "Zwei haben gleichzeitig die Abteilung geändert, die andere war \(other.title)."
+        case .category(nil): "Zwei haben gleichzeitig die Abteilung geändert."
+        case .note(let other): "Zwei haben gleichzeitig die Notiz geändert, die andere war „\(other)“."
+        case .keptDespiteDeletion: "Wurde gelöscht und gleichzeitig geändert, darum steht es noch hier."
         }
-    }
-
-    private static func text(_ quantity: Quantity?) -> String {
-        quantity.map { [$0.amount.description, $0.unit].compactMap(\.self).joined(separator: " ") } ?? "keine"
     }
 }
