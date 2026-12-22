@@ -12,7 +12,8 @@ final class WatchModel {
     private(set) var library: ArticleLibrary?
     /// `nil` nur in den ersten Millisekunden.
     private(set) var overview: ListOverview?
-    private(set) var openCounts: [String: Int] = [:]
+    /// `nil`, bis die Datenbank geantwortet hat.
+    private(set) var openCounts: [String: Int]?
     private(set) var isSignedOut = false
     /// Der erste Abgleich endete ohne Antwort von iCloud.
     private(set) var isUnreachable = false
@@ -48,6 +49,12 @@ final class WatchModel {
             await coordinator.start()
             await updateReachability()
         }
+        Task {
+            await updateAccount()
+            // Hängt der erste Abgleich, soll die Uhr das sagen, statt endlos zu drehen.
+            try? await Task.sleep(for: .seconds(10))
+            isUnreachable = overview?.isFetched != true
+        }
         #endif
         Task { await observeLists() }
         Task { await observeOpenCounts() }
@@ -79,7 +86,8 @@ final class WatchModel {
 
     /// Für die Komplikation. Läuft auch, wenn eine stille Mitteilung die App im Hintergrund weckt.
     private func publishOpenCount() {
-        guard overview != nil, let defaults = OpenCount.defaults else { return }
+        // Erst wenn beides da ist, sonst zeigte das Zifferblatt bei jedem Start kurz „Nichts zu holen“.
+        guard overview != nil, let openCounts, let defaults = OpenCount.defaults else { return }
         let count = current.flatMap { openCounts[$0.id] } ?? 0
         guard defaults.object(forKey: OpenCount.key) as? Int != count else { return }
         defaults.set(count, forKey: OpenCount.key)
@@ -96,9 +104,13 @@ final class WatchModel {
         }
     }
 
-    private func updateReachability() async {
+    private func updateAccount() async {
         guard let cloud else { return }
         isSignedOut = (try? await cloud.transport.container.accountStatus()) == .noAccount
+    }
+
+    private func updateReachability() async {
+        await updateAccount()
         // Eine Anmeldung mitten im ersten Abgleich löst gleich noch einen aus.
         if overview?.isFetched != true { try? await Task.sleep(for: .seconds(3)) }
         isUnreachable = overview?.isFetched != true

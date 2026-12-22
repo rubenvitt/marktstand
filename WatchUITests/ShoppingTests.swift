@@ -95,6 +95,20 @@ final class ShoppingTests: XCTestCase {
         attachScreenshot("fertig")
     }
 
+    /// Tastatur statt Diktat, die Zerlegung ist dieselbe.
+    func testAddByTyping() {
+        launch("-sample", "gross")
+        waitForProgress("0 von 6")
+        app.buttons["Hinzufügen"].firstMatch.tap()
+        sleep(3)
+        attachScreenshot("eingabe")
+        app.typeText("Käse, 2 Gurken")
+        // „Fertig“ gehört zur Eingabe des Systems, nicht zur App.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.84, dy: 0.1)).tap()
+        waitForProgress("0 von 8")
+        attachScreenshot("hinzugefuegt")
+    }
+
     func testSwitchList() {
         launch("-sample", "listen")
         waitForCurrent("Tomaten")

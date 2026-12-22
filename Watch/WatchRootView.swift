@@ -61,7 +61,7 @@ struct WatchListPicker: View {
                 HStack {
                     VStack(alignment: .leading) {
                         Text(list.state.name).font(.headline)
-                        Text(countText(model.openCounts[list.id] ?? 0)).foregroundStyle(.secondary)
+                        Text(countText(model.openCounts?[list.id] ?? 0)).foregroundStyle(.secondary)
                     }
                     Spacer()
                     if list.id == model.current?.id { Image(systemName: "checkmark") }
