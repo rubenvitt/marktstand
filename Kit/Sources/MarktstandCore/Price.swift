@@ -80,6 +80,6 @@ public struct PriceSum: Hashable, Sendable {
     /// „ca. 23,40 € für 14 von 18“, ohne Zusatz, wenn alle einen Preis haben. `nil` ohne einen einzigen Preis.
     public var text: String? {
         guard priced > 0 else { return nil }
-        return priceText(cents: cents) + (isComplete ? "" : " für \(priced) von \(count)")
+        return priceText(cents: cents) + (isComplete ? "" : " für\u{A0}\(priced)\u{A0}von\u{A0}\(count)")
     }
 }

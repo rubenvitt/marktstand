@@ -104,7 +104,7 @@ public struct ScreenHeader<Trailing: View>: View {
                         } else {
                             FittingName(name: title, role: .title)
                         }
-                        if inline { details }
+                        if isInline { details }
                     }
                 }
                 .accessibilityElement(children: .combine)
@@ -128,7 +128,7 @@ public struct ScreenHeader<Trailing: View>: View {
 
     @ViewBuilder private var details: some View {
         if let detail { Text(detail).typeRole(.quantity) }
-        if let sum, !dynamicTypeSize.isAccessibilitySize { Text(sum).typeRole(.quantity, weight: .regular) }
+        if let sum { Text(sum).typeRole(.quantity, weight: .regular).accessibilityLabel(sum.spokenPrice) }
     }
 }
 

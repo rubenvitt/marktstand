@@ -41,7 +41,7 @@ private func decimal(_ text: String) -> Decimal { Decimal(string: text, locale: 
 }
 
 @Test func sumSaysHowManyItemsItCovers() {
-    #expect(PriceSum([199, nil, 238]).text == "ca.\u{A0}4,37\u{A0}€ für 2 von 3")
+    #expect(PriceSum([199, nil, 238]).text == "ca.\u{A0}4,37\u{A0}€ für\u{A0}2\u{A0}von\u{A0}3")
     #expect(PriceSum([10, 20]).text == "ca.\u{A0}0,30\u{A0}€")
     #expect(PriceSum([nil, nil]).text == nil)
     #expect(PriceSum([]).text == nil)

@@ -15,17 +15,20 @@ public struct ItemContent: Identifiable, Equatable, Sendable {
     public var name: String
     public var quantity: String
     public var price: String?
+    /// Nur bei alten Preisen: „3 Monate alt“.
+    public var priceAge: String?
     public var artwork: Artwork
     public var state: State
 
     public init(
-        id: String, name: String, quantity: String, price: String? = nil, artwork: Artwork = .placeholder,
+        id: String, name: String, quantity: String, price: String? = nil, priceAge: String? = nil, artwork: Artwork = .placeholder,
         state: State = .listed
     ) {
         self.id = id
         self.name = name
         self.quantity = quantity
         self.price = price
+        self.priceAge = priceAge
         self.artwork = artwork
         self.state = state
     }
@@ -48,7 +51,7 @@ public struct ItemContent: Identifiable, Equatable, Sendable {
         case .available: "nicht auf der Liste"
         case .added: "steht drauf"
         }
-        return [quantity, price, status].compactMap(\.self).filter { !$0.isEmpty }.joined(separator: ", ")
+        return [quantity, price?.spokenPrice, priceAge, status].compactMap(\.self).filter { !$0.isEmpty }.joined(separator: ", ")
     }
 
     var actionName: String {
@@ -139,6 +142,20 @@ private struct SecondLine: View {
     }
 }
 
+private struct PriceAge: View {
+    let item: ItemContent
+    let role: TypeRole
+
+    var body: some View {
+        if let age = item.priceAge, item.price != nil, !item.isHole { Text(age).typeRole(role, weight: .regular) }
+    }
+}
+
+extension String {
+    /// Ausgeschrieben, damit VoiceOver nicht über „ca.“ stolpert.
+    var spokenPrice: String { replacing("ca.", with: "etwa") }
+}
+
 /// Artikel der dichten Stufe: Ware links, Name und Menge rechts. In einen `ItemGrid` stellen.
 public struct DenseItem: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -221,6 +238,7 @@ public struct LargeItem: View {
             }
         }
         .spansGridRow(spansRow || dynamicTypeSize.isAccessibilitySize)
+        .layoutValue(key: HasImageOnTop.self, value: !spansRow && !dynamicTypeSize.isAccessibilitySize)
     }
 
     private var text: some View {
@@ -230,6 +248,7 @@ public struct LargeItem: View {
                 HStack(spacing: 8) { details }.fixedSize()
                 VStack(alignment: .leading, spacing: 0) { details }
             }
+            PriceAge(item: item, role: .quantity)
         }
     }
 
@@ -279,6 +298,7 @@ private struct AccessibilityItem: View {
                 VStack(alignment: .leading, spacing: 0) {
                     SecondLine(item: item, role: .quantityDense)
                     if let price = item.price, !item.isHole { Text(price).typeRole(.quantityDense, weight: .regular) }
+                    PriceAge(item: item, role: .quantityDense)
                 }
             }
         }
@@ -314,6 +334,7 @@ public struct CurrentItem: View {
                             Text(price).typeRole(.currentDetail, weight: .regular)
                         }
                     }
+                    PriceAge(item: item, role: .quantity)
                     HStack(alignment: .bottom) {
                         ItemImage(item, fitting: CGSize(width: 150, height: 122))
                             .frame(height: 122, alignment: .bottomLeading)

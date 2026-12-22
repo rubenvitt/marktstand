@@ -185,7 +185,7 @@ public struct DepartmentLabel: View {
         .padding(.trailing, 16)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(title)
-        .accessibilityValue(sum ?? "")
+        .accessibilityValue(sum?.spokenPrice ?? "")
         .accessibilityAddTraits(.isHeader)
     }
 }
