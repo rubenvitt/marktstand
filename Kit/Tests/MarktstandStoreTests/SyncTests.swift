@@ -227,6 +227,22 @@ struct SyncTests {
         try pair.expectSame()
     }
 
+    @Test func secondSyncWaitsForTheRunningOne() async throws {
+        let pair = try await Pair()
+        try pair.a.check("Milch")
+        let (started, start) = AsyncStream<Void>.makeStream()
+        await pair.a.transport.set(\.duringSend) {
+            start.finish()
+            try await Task.sleep(for: .milliseconds(200))
+        }
+        async let first: Void = pair.a.sync.syncNow()
+        for await _ in started {}
+        try pair.a.add("Brot")
+        await pair.a.sync.syncNow()
+        #expect(try pair.a.isClean)
+        await first
+    }
+
     @Test func lostResponseKeepsLaterEdit() async throws {
         let pair = try await Pair()
         await pair.a.transport.set(\.losesResponses, true)

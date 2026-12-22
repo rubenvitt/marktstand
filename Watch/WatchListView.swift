@@ -21,6 +21,8 @@ struct WatchListView: View {
     /// Folgt den Haken 0,8 s nach dem letzten Tipp. Bis dahin bleibt alles an seinem Platz.
     @State private var settled: Set<String> = []
     @State private var lastDepartment: Department?
+    @State private var tappedDepartment: Department?
+    @State private var decidesOnRemoved = false
     @State private var undo: Undo?
     @State private var added: String?
     @State private var finished = 0
@@ -40,6 +42,15 @@ struct WatchListView: View {
             .environment(\.colorScheme, isLuminanceReduced ? .dark : .light)
             .sensoryFeedback(Haptics.departmentDone, trigger: finished)
             .sheet(isPresented: $showsLists) { NavigationStack { WatchListPicker(model: model) } }
+            .confirmationDialog("Kein Zugriff mehr", isPresented: $decidesOnRemoved, titleVisibility: .visible) {
+                Button("Als eigene Liste behalten") {
+                    model.perform {
+                        try model.store.copyAsOwnList(list.id)
+                        try model.store.leaveList(list.id)
+                    }
+                }
+                Button("Entfernen", role: .destructive) { model.perform { try model.store.leaveList(list.id) } }
+            } message: { Text("Eine eigene Kopie enthält auch, was nur auf dieser Uhr steht.") }
             .task { await observeItems() }
             .task { await observeGenerated() }
             .onChange(of: scenePhase) { if scenePhase == .background { closeTrip() } }
@@ -81,7 +92,10 @@ struct WatchListView: View {
                     guard checked != settled else { return }
                     try? await Task.sleep(for: Motion.settleDelay)
                     guard !Task.isCancelled else { return }
-                    withAnimation(Motion.layout(reduceMotion: reduceMotion || isLuminanceReduced)) { settled = checked }
+                    withAnimation(Motion.layout(reduceMotion: reduceMotion || isLuminanceReduced)) {
+                        settled = checked
+                        lastDepartment = tappedDepartment
+                    }
                 }
                 .onChange(of: settled) { old, new in
                     // Nur nach einem Haken: Wer etwas zurücklegt, bleibt, wo er ist.
@@ -141,9 +155,7 @@ struct WatchListView: View {
                 .accessibilityIdentifier("lists")
             }
             if list.status == .removed {
-                notice("Du hast keinen Zugriff mehr auf diese Liste. Eine Kopie behältst du auf dem iPhone.", action: "Hier entfernen") {
-                    try model.store.leaveList(list.id)
-                }
+                notice("Du hast keinen Zugriff mehr auf diese Liste.", action: "Behalten oder entfernen") { decidesOnRemoved = true }
             } else if list.readOnly {
                 Text("Du kannst diese Liste ansehen, aber nicht ändern.").typeRole(.quantityDense)
             }
@@ -287,7 +299,7 @@ struct WatchListView: View {
                 trip = current
                 StoredTrip.save(current)
             }
-            lastDepartment = section.department
+            tappedDepartment = section.department
             undo = Undo(name: entry.name, items: entry.items)
             if section.entries.allSatisfy({ !$0.isOpen || $0.id == entry.id }) { finished += 1 }
         }

@@ -18,6 +18,7 @@ public actor SyncCoordinator {
     private var observation: Task<Void, Never>?
     private var isSyncing = false
     private var syncAgain = false
+    private var waitingForSync: [CheckedContinuation<Void, Never>] = []
 
     var claimsInFlight: Set<RecordID> = []
     var claimSightings: [RecordID: (tag: String?, since: TimeInterval)] = [:]
@@ -59,13 +60,19 @@ public actor SyncCoordinator {
     }
 
     /// Beim Start, bei jeder Rückkehr in den Vordergrund und nach einem Beitritt.
+    /// Läuft schon ein Abgleich, folgt ein weiterer. Kehrt erst danach zurück, sonst endete die Hintergrundzeit der App zu früh.
     public func syncNow() async {
         guard !isSyncing else {
             syncAgain = true
+            await withCheckedContinuation { waitingForSync.append($0) }
             return
         }
         isSyncing = true
-        defer { isSyncing = false }
+        defer {
+            isSyncing = false
+            for waiting in waitingForSync { waiting.resume() }
+            waitingForSync = []
+        }
         repeat {
             syncAgain = false
             for scope in CloudScope.allCases { await fetch(scope) }
