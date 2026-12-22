@@ -115,7 +115,7 @@ Lokal je Engine: stateSerialization
 
 Zum Dienst selbst (Warteschlange, Limit, Schlüssel) siehe [schluessel.md](schluessel.md). Regeln für das Ergebnis:
 
-- **Auch ein Nein ist ein Ergebnis.** Zweimal abgelehntes Bild oder „unklar“ wird als `done` gespeichert (leeres Bild bzw. `unklar`), sonst bezahlte jedes Gerät noch einmal. `failed` steht nur für Störungen, die ein anderes Gerät lösen kann.
+- **Auch ein Nein ist ein Ergebnis.** Zweimal abgelehntes Bild oder „unklar“ wird als `done` gespeichert (`platzhalter` bzw. `unklar`), sonst bezahlte jedes Gerät noch einmal. `failed` steht nur für Störungen, die ein anderes Gerät lösen kann.
 - **„Neu zeichnen“ und „Platzhalter behalten“ laufen ohne Claim.** Das alte Bild gilt weiter, bis das neue gespeichert ist; dann ersetzt es die höhere `generation`. Tippen zwei zugleich, zahlen beide.
 - **Fremde Ergebnisse werden vor der Anzeige geprüft**, Bilder wie selbst erzeugte.
 

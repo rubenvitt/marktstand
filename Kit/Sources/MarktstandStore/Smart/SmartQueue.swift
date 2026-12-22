@@ -20,8 +20,9 @@ public enum KeyCheck: Equatable, Sendable { case accepted, rejected, unreachable
 /// Eigene Korrektur, Katalog und lokale Regeln gehen immer vor.
 public actor SmartQueue {
     /// Gespeichert statt eines Bildes: Es bleibt beim Platzhalter, und kein Gerät bezahlt noch einmal.
-    static let placeholder = ""
-    /// Bezahlte Aufrufe je Artikel, auch über Abstürze hinweg. Danach bleibt er, wie er ist, bis zum „Neu zeichnen“.
+    /// Nicht leer: Ob CloudKit einen leeren verschlüsselten Text zurückgibt, ist ungeprüft, und ohne Text gälte das Ergebnis als gescheitert.
+    static let placeholder = "platzhalter"
+    /// Nach so vielen gezählten Aufrufen beginnt für einen Artikel kein neuer Durchlauf, auch über Abstürze hinweg. Danach bleibt er, wie er ist, bis zum „Neu zeichnen“.
     static let maxAttempts = 4
 
     let store: ListStore

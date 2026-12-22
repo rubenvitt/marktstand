@@ -37,7 +37,7 @@ Die Schätzung beruht auf der Größe unserer Anfragen, gemessen ist noch nichts
 
 - Vor jedem Aufruf wird der teuerste Fall gebucht (Bild 0,0054 USD), in derselben Transaktion wie die Prüfung. Die Antwort ersetzt ihn durch den echten Verbrauch. Stürzt die App dazwischen ab oder läuft die Zeit ab, bleibt der Höchstpreis stehen.
 - Voreinstellung: 100 Aufrufe und 0,25 USD am Tag, eine geteilte Liste höchstens ein Drittel davon.
-- Ein Artikel bekommt höchstens vier bezahlte Aufrufe, mit wachsendem Abstand. Danach bleibt er beim Platzhalter, bis jemand „Neu zeichnen“ wählt oder der Schlüssel neu gespeichert oder geprüft wird.
+- Nach vier Aufrufen ohne Ergebnis, mit wachsendem Abstand, beginnt für einen Artikel kein neuer Durchlauf (ein zweiter Zeichenversuch kann daraus fünf machen). Danach bleibt er beim Platzhalter, bis jemand „Neu zeichnen“ wählt oder der Schlüssel neu gespeichert oder geprüft wird.
 - 401 und 403 halten den Dienst an, bis ein Schlüssel gespeichert oder erfolgreich geprüft ist. 429 wartet mindestens so lange, wie der Anbieter verlangt.
 
 ## Offen, bis Schlüssel vorliegen

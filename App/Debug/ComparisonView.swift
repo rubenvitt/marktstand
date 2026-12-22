@@ -114,7 +114,9 @@ struct ComparisonView: View {
     }
 
     private func drawWithHaiku() async throws {
-        for index in rows.indices {
+        // Nach einem Abbruch geht es beim ersten fehlenden Bild weiter, Bezahltes bleibt.
+        if rows.allSatisfy({ $0.haiku != nil }) { for index in rows.indices { rows[index].haiku = nil } }
+        for index in rows.indices where rows[index].haiku == nil {
             try Task.checkCancellation()
             let start = ContinuousClock.now
             let (icon, cost) = try await queue.compare(rows[index].name, rows[index].department)
@@ -138,16 +140,17 @@ struct ComparisonView: View {
             } catch let error as CancellationError {
                 throw error
             } catch {
-                // Zu langer Kontext, Schutzfilter: Für den Vergleich zählt nur, dass kein Bild entstand.
-                icon = DrawnIcon(rejections: ["Modell bricht ab"])
+                // Mit Grund: Ein zu langer Kontext sagt nichts über die Bilder des Modells.
+                icon = DrawnIcon(rejections: ["Abbruch, \(error.localizedDescription)"])
             }
             rows[index].device = .init(icon: icon, duration: .now - start, cost: 0)
         }
     }
 
     private func evaluateJev() async throws {
-        samples = []
-        for entry in entries {
+        let entries = entries
+        if samples.count == entries.count { samples = [] }
+        for entry in entries.dropFirst(samples.count) {
             try Task.checkCancellation()
             samples.append(try await queue.sample(entry))
         }

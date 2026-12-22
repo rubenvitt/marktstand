@@ -54,7 +54,13 @@ extension SmartQueue {
     /// Nur auf Knopfdruck, deshalb außerhalb des Tageslimits, aber mitgezählt.
     public func compare(_ article: String, _ department: Department) async throws -> (icon: DrawnIcon, cost: Int) {
         let before = try comparisonCost(.claude)
-        let icon = try await draw(article, department, for: nil)
+        let icon: DrawnIcon
+        do {
+            icon = try await draw(article, department, for: nil)
+        } catch let failure as SmartFailure where failure == .unreadable || failure == .interrupted {
+            // Zählt als „kein Bild“, wie beim Modell auf dem Gerät. Der Rest des Vergleichs läuft weiter.
+            icon = DrawnIcon(rejections: [failure.logText])
+        }
         return (icon, try comparisonCost(.claude) - before)
     }
 

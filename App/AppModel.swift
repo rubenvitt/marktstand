@@ -41,7 +41,8 @@ final class AppModel {
         guard let cloud else { return }
         Task {
             await cloud.coordinator.syncNow()
-            await smart.start()
+            // Inzwischen kann die App im Hintergrund sein, dann soll kein bezahlter Aufruf mehr beginnen.
+            if UIApplication.shared.applicationState != .background { await smart.start() }
         }
     }
 
@@ -56,8 +57,9 @@ final class AppModel {
         }
         identifier = application.beginBackgroundTask { end() }
         Task {
+            async let stopped: Void = smart.suspend()
             await cloud.coordinator.syncNow()
-            await smart.suspend()
+            await stopped
             end()
         }
     }
