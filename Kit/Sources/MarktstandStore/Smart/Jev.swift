@@ -22,7 +22,8 @@ enum Jev {
 
     /// Gesendet werden nur Artikelname, Abteilungen und wenige ähnliche eigene Korrekturen.
     static func body(article: String, corrections: [String: Department]) throws -> Data {
-        let examples = ranked(corrections.sorted { $0.key < $1.key }, by: article, \.key)
+        // Eigene Abteilungen kennt Jev nicht, die Antwort muss eine der festen sein.
+        let examples = ranked(corrections.filter { !$0.value.isOwn }.sorted { $0.key < $1.key }, by: article, \.key)
             .prefix(maxExamples).filter { $0.score > 0 }
             .map { Request.Example(artikel: requestText($0.value.key), abteilung: $0.value.value.rawValue) }
         return try jsonBody(Request(
@@ -56,6 +57,7 @@ enum Jev {
         case .household: "Haushalt: Putz- und Waschmittel, Folien, Müllbeutel, Batterien, Kerzen, Haushaltshelfer"
         case .pet: "Tierbedarf: Futter und Zubehör für Tiere"
         case .other: "Sonstiges: bestimmte Ware, die in keine andere Abteilung gehört, etwa Schreibwaren oder Kleidung"
+        case .own(let own): own.name
         }
     }
 

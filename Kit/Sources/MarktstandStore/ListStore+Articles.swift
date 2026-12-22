@@ -153,8 +153,10 @@ extension ListStore {
             try item.update(db)
             return item.id
         }
-        let correction = try String.fetchOne(db, sql: "SELECT department FROM correction WHERE articleKey = ?", arguments: [key])
-            .flatMap(Department.init(rawValue:))
+        // Korrekturen gelten für alle Listen, eigene Abteilungen nur für ihre.
+        let correction = try departments(db, listID: listID).resolve(
+            String.fetchOne(db, sql: "SELECT department FROM correction WHERE articleKey = ?", arguments: [key])
+                .flatMap(Department.init(rawValue:)))
         for var item in earlier where !item.state.isOpen {
             item.state.name = wanted.name
             item.state.quantity = wanted.quantity

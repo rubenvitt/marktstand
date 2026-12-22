@@ -51,7 +51,7 @@ final class ListWindow {
     var prices: [String: Price] { model.visiblePrices }
 
     /// Alle Abteilungen zur Auswahl.
-    var departments: [Department] { Department.allCases }
+    var departments: [Department] { library?.departments.all ?? Department.allCases }
 
     // MARK: - Stand
 

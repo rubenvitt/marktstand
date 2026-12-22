@@ -249,6 +249,7 @@ targets:
       - path: Mac
         excludes: ["*.entitlements", Info.plist]
       - App/AppModel.swift
+      - App/DepartmentsSheet.swift
       - App/ListText.swift
       - App/MessageAlert.swift
       - App/Platform.swift
@@ -308,6 +309,7 @@ targets:
       - path: Mac
         excludes: ["*.entitlements", Info.plist, Resources, MarktstandMacApp.swift]
       - App/AppModel.swift
+      - App/DepartmentsSheet.swift
       - App/ListText.swift
       - App/MessageAlert.swift
       - App/Platform.swift

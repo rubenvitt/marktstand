@@ -10,6 +10,7 @@ struct Sidebar: View {
     @Binding var listID: String?
     @Environment(\.openWindow) private var openWindow
     @State private var leaving: ShoppingList?
+    @State private var sorting: ShoppingList?
     @State private var newName = ""
     @FocusState private var isNaming: Bool
 
@@ -40,6 +41,7 @@ struct Sidebar: View {
             isNaming = isCreating
         }
         .onChange(of: isNaming) { if !isNaming, window.isCreatingList { create() } }
+        .sheet(item: $sorting) { DepartmentsSheet(model: window.model, list: $0).frame(width: 420, height: 480) }
         .confirmationDialog(
             leaving.map { $0.scope == .shared ? "„\($0.state.name)“ verlassen?" : "„\($0.state.name)“ löschen?" } ?? "",
             isPresented: Binding { leaving != nil } set: { if !$0 { leaving = nil } }, presenting: leaving
@@ -83,6 +85,7 @@ struct Sidebar: View {
         Button("In neuem Fenster öffnen", systemImage: "macwindow.badge.plus") { openWindow(id: MainWindow.id, value: list.id) }
         Divider()
         if list.isWritable { Button("Umbenennen", systemImage: "pencil") { window.renaming = list.id } }
+        if list.isWritable { Button("Abteilungen …", systemImage: "square.stack.3d.up") { sorting = list } }
         if list.status == .active {
             Button("Teilen …", systemImage: "person.2") { Task { await CloudSharing.share(list, window.model) } }
         }

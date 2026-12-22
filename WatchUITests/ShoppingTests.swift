@@ -122,6 +122,16 @@ final class ShoppingTests: XCTestCase {
         waitForProgress("0 von 2")
     }
 
+    func testOwnDepartmentHasItsBand() {
+        launch("-sample", "abteilungen")
+        waitForCurrent("Tomaten")
+        let row = app.buttons.matching(NSPredicate(format: "identifier == 'item' AND label BEGINSWITH 'Tulpen'")).firstMatch
+        for _ in 0..<16 where !row.isHittable { XCUIDevice.shared.rotateDigitalCrown(delta: 0.4) }
+        XCTAssertTrue(row.isHittable)
+        XCTAssertTrue(app.staticTexts["Garten"].exists)
+        attachScreenshot("eigene-abteilung")
+    }
+
     /// Solange iCloud nicht geantwortet hat, lässt sich keine Liste anlegen.
     func testFirstLaunchWaitsForCloud() {
         launch("-waiting", "YES")

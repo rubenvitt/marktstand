@@ -50,8 +50,13 @@ public struct GeneratedArticles: Sendable {
     let version = UUID()
     let department: @Sendable (String) -> Department?
     let svg: @Sendable (String) -> String?
+    let departments: ListDepartments
 
-    public init(department: @escaping @Sendable (String) -> Department?, svg: @escaping @Sendable (String) -> String?) {
+    public init(
+        departments: ListDepartments = ListDepartments(), department: @escaping @Sendable (String) -> Department?,
+        svg: @escaping @Sendable (String) -> String?
+    ) {
+        self.departments = departments
         self.department = department
         self.svg = svg
     }
@@ -101,9 +106,15 @@ public struct ArticleLibrary: Sendable {
 
     public var hasUsage: Bool { !usage.isEmpty }
 
+    /// Alle Abteilungen der gezeigten Liste.
+    public var departments: ListDepartments { generated?.departments ?? ListDepartments() }
+
     /// Eigene Korrektur, Katalog, Wortregel, Modell, sonst „Sonstiges“.
+    /// Kennt der Katalog nur „Sonstiges“, darf ein Modell genauer sein, der Nutzer meint es so.
     public func department(for name: String) -> Department {
-        category(for: name, corrections: corrections, index: catalogIndex)?.department ?? generated?.department(name) ?? .other
+        let local = category(for: name, corrections: corrections, index: catalogIndex, departments: departments)
+        if let local, local.department != .other || local.source == .correction { return local.department }
+        return generated?.department(name) ?? .other
     }
 
     /// `nil` heißt Platzhalter.

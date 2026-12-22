@@ -24,7 +24,7 @@ public struct RecordID: Hashable, Sendable {
     var zone: ZoneID
     var name: String
 
-    var isEnrichment: Bool { name.hasPrefix("img-") || name.hasPrefix("cat-") }
+    var isEnrichment: Bool { EnrichmentKind.allCases.contains { name.hasPrefix($0.rawValue) } }
 }
 
 public struct CloudRecord: Sendable {

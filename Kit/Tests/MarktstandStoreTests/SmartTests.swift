@@ -10,6 +10,9 @@ private let apple = """
 private let pear = apple.replacing("#E8432E", with: "#2E8B4F")
 private let seed = apple.replacing("#E8432E", with: "#FFD23F")
 
+/// Einsortiert: Dann geht es nur noch um das Bild.
+private let sorted: [String: Department] = ["xylofrucht": .produce, "zylofrucht": .produce]
+
 private let standard: @Sendable (StubAPI.Request) -> StubAPI.Reply = {
     $0.url.host() == SmartService.jev.host ? .jev(["produce": 0.9, "unklar": 0.1]) : .claude(apple)
 }
@@ -169,7 +172,7 @@ struct SmartTests {
         let device = try await single()
         let api = StubAPI { _ in .claude("", stop: "refusal") }
         try device.store.setSmartService(.jev, enabled: false)
-        let queue = try device.queue(api)
+        let queue = try device.queue(api, corrections: sorted)
         await queue.run()
         await queue.run()
         #expect(api.calls(.claude).count == 1)
@@ -225,7 +228,7 @@ struct SmartTests {
         let device = try await single()
         try device.store.setSmartService(.jev, enabled: false)
         let api = StubAPI { _ in .hang }
-        let queue = try device.queue(api, timeout: 0.3)
+        let queue = try device.queue(api, timeout: 0.3, corrections: sorted)
         await queue.run()
         await queue.run()
         #expect(api.requests.count == 1)
@@ -281,7 +284,7 @@ struct SmartTests {
         try device.add("Zylofrucht")
         try device.store.setSmartService(.jev, enabled: false)
         let api = StubAPI { $0.body.contains("Xylofrucht") ? .status(400) : .claude(apple) }
-        let queue = try device.queue(api)
+        let queue = try device.queue(api, corrections: sorted)
         for _ in 0..<12 {
             await queue.run()
             device.clock.advance(7 * 3_600)
@@ -305,18 +308,18 @@ struct SmartTests {
             let sync = SyncCoordinator(
                 store: device.store, transport: device.transport, now: { [clock = device.clock] in Date(timeIntervalSince1970: clock.elapsed) },
                 uptime: { [clock = device.clock] in clock.elapsed })
-            let queue = try device.queue(api, coordinator: sync)
+            let queue = try device.queue(api, corrections: sorted, coordinator: sync)
             Task { await queue.run() }
             while api.requests.count < attempt { try await Task.sleep(for: .milliseconds(10)) }
             #expect(try device.status.limitedCost == attempt * SmartService.claude.reserve)
             // Sofort nach dem Neustart kein zweiter Aufruf.
             device.clock.advance(60)
-            let restarted = try device.queue(api, coordinator: SyncCoordinator(store: device.store, transport: device.transport))
+            let restarted = try device.queue(api, corrections: sorted, coordinator: SyncCoordinator(store: device.store, transport: device.transport))
             await restarted.run()
             #expect(api.requests.count == attempt)
             device.clock.advance(5 * 3_600)
         }
-        let queue = try device.queue(api)
+        let queue = try device.queue(api, corrections: sorted)
         await queue.run()
         #expect(api.requests.count == SmartQueue.maxAttempts)
     }
@@ -337,7 +340,7 @@ struct SmartTests {
         try device.add("Zylofrucht")
         try device.store.setSmartService(.jev, enabled: false)
         let api = StubAPI { _ in Thread.sleep(forTimeInterval: 0.2); return .claude(apple) }
-        let queue = try device.queue(api)
+        let queue = try device.queue(api, corrections: sorted)
         Task { await queue.run() }
         while try device.status.limitedCalls == 0 { try await Task.sleep(for: .milliseconds(5)) }
         await queue.suspend()
