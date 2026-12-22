@@ -12,6 +12,7 @@ struct ListSidebar: View {
     let select: (String) -> Void
 
     @Environment(\.openWindow) private var openWindow
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var counts: [String: Int] = [:]
     @State private var renaming: ShoppingList?
     @State private var leaving: ShoppingList?
@@ -81,7 +82,7 @@ struct ListSidebar: View {
     private func row(_ list: ShoppingList, color: Department) -> some View {
         HStack(spacing: 12) {
             // Ein Stück Marktstand: Farbe wie im Blatt des iPhones, nur zur Unterscheidung.
-            ListTag().fill(color.surface).frame(width: 14, height: 38)
+            if !typeSize.isAccessibilitySize { ListTag().fill(color.surface).frame(width: 14, height: 38) }
             VStack(alignment: .leading, spacing: 1) {
                 Text(list.state.name).typeRole(.nameDense).lineLimit(2)
                 Text(list.summary).font(.footnote).foregroundStyle(.secondary)

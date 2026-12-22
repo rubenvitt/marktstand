@@ -49,6 +49,32 @@ final class WideScreenshots: XCTestCase {
         }
     }
 
+    func testLargeType() throws {
+        guard ProcessInfo.processInfo.environment["SHOTS"] != nil else { throw XCTSkip("Nur auf Wunsch") }
+        let large = ["-sample", "dicht", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        shoot("schrift-liste", large)
+        shoot("schrift-hoch", large, landscape: false)
+        shoot("schrift-eingabe", large) {
+            app.textFields["Was fehlt?"].tap()
+            app.textFields["Was fehlt?"].typeText("eie")
+        }
+        shoot("schrift-inspector", large) { tap("Tomaten") }
+        shoot("schrift-einkaufen", large) { app.buttons["Einkaufen"].tap() }
+    }
+
+    func testWindowSizes() throws {
+        guard ProcessInfo.processInfo.environment["SHOTS"] != nil else { throw XCTSkip("Nur auf Wunsch") }
+        for (name, width) in [("fenster-halb", 0.85), ("fenster-schmal", 0.3)] {
+            if let only = ProcessInfo.processInfo.environment["ONLY"], !only.contains(name) { continue }
+            shoot(name, ["-sample", "dicht"]) { resize(from: screenSize.width - 8, to: screenSize.width * width) }
+            // Das System merkt sich die Größe.
+            app.launch()
+            let edge = app.buttons["Einkaufen"]
+            XCTAssertTrue(edge.waitForExistence(timeout: 15))
+            resize(from: name == "fenster-schmal" ? edge.frame.maxX + 8 : screenSize.width * (0.5 + (width - 0.5)) - 8, to: screenSize.width - 4)
+        }
+    }
+
     private func showSidebar() {
         if !app.buttons["sidebar-list"].firstMatch.exists, !app.otherElements["sidebar-list"].firstMatch.exists {
             app.navigationBars.buttons.firstMatch.tap()

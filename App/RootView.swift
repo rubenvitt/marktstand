@@ -6,6 +6,7 @@ import SwiftUI
 struct RootView: View {
     @Bindable var model: AppModel
     @Binding var windowListID: String?
+    @Environment(\.dynamicTypeSize) private var typeSize
     @AppStorage(SharedState.currentListKey, store: SharedState.defaults) private var currentID = ""
     @State private var lists: [ShoppingList] = []
     /// Letzter Stand der Datenbank. `lists` behält beim Löschen der letzten Liste die alte, bis die neue da ist.
@@ -61,7 +62,7 @@ struct RootView: View {
                     // Auch im schmalsten Fenster dieselbe Hülle, sonst ginge beim Verkleinern die Eingabe verloren.
                     NavigationSplitView(columnVisibility: $columns, preferredCompactColumn: $compactColumn) {
                         ListSidebar(model: model, lists: lists, currentID: current.id, isCreating: $isCreating, select: show)
-                            .navigationSplitViewColumnWidth(min: 240, ideal: 280, max: 340)
+                            .navigationSplitViewColumnWidth(min: 240, ideal: typeSize.isAccessibilitySize ? 420 : 280, max: typeSize.isAccessibilitySize ? 480 : 340)
                     } detail: {
                         ListScreen(model: model, list: current, library: library, columns: $columns) { showsLists = true }.id(current.id)
                     }

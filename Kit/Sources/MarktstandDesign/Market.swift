@@ -21,6 +21,7 @@ public struct MarketStand<Item: Identifiable>: Identifiable {
 /// Der Marktstand als Ganzes: mehrere Abteilungen je Reihe, getrennt durch steile Schnitte.
 /// Flächen laufen seitlich weiter, auch unter eine schwebende Seitenleiste.
 public struct MarketBoard<Item: Identifiable, Tile: View, Decoration: ViewModifier>: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let stands: [MarketStand<Item>]
     let plan: MarketPlan
     let width: CGFloat
@@ -108,7 +109,7 @@ public struct MarketBoard<Item: Identifiable, Tile: View, Decoration: ViewModifi
             .accessibilityLabel(stand.isDone ? "\(stand.department.title), fertig" : stand.department.title)
             .accessibilityValue(stand.sum?.spokenPrice ?? "")
             .accessibilityAddTraits(.isHeader)
-            StandGrid(columns: columns, alignsTop: plan.imageHeight != nil) {
+            StandGrid(columns: columns, alignsTop: plan.imageHeight != nil || dynamicTypeSize.isAccessibilitySize) {
                 ForEach(stand.items) { tile($0) }
             }
             .padding(.horizontal, Metrics.margin - MarketTile.inset)
@@ -227,7 +228,7 @@ public struct MarketTile: View {
                         VStack(alignment: .leading, spacing: 1) {
                             FittingName(
                                 name: item.name, role: .nameDense, scales: [1, 0.92, 0.85, 0.78].map { $0 * plan.scale }, isStruck: item.state == .inCart)
-                            SecondLine(item: item, role: .quantityDense).lineLimit(2)
+                            SecondLine(item: item, role: .quantityDense).lineLimit(3)
                         }
                     }
                     .padding(.horizontal, Self.inset)

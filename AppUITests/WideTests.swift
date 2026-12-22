@@ -22,17 +22,6 @@ final class WideTests: XCTestCase {
         }
     }
 
-    private var screenSize: CGSize { XCUIScreen.main.screenshot().image.size }
-
-    /// Zieht am Griff in der unteren Ecke des Fensters.
-    private func resize(from start: CGFloat, to end: CGFloat) {
-        let screen = XCUIApplication(bundleIdentifier: "com.apple.springboard").coordinate(withNormalizedOffset: .zero)
-        let y = screenSize.height - (start > screenSize.width - 40 ? 8 : 26)
-        screen.withOffset(CGVector(dx: start, dy: y))
-            .press(forDuration: 0.3, thenDragTo: screen.withOffset(CGVector(dx: end, dy: screenSize.height - 4)), withVelocity: .slow, thenHoldForDuration: 0.3)
-        sleep(2)
-    }
-
     private var field: XCUIElement { app.textFields["Was fehlt?"] }
 
     private func item(_ name: String, in identifier: String = "item") -> XCUIElement {
@@ -161,6 +150,20 @@ final class WideTests: XCTestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 5))
     }
 
+    /// Das zweite Fenster zeigt eine andere Liste, das erste behält seine.
+    func testSecondWindowShowsAnotherList() {
+        launch("listen")
+        let other = app.descendants(matching: .any).matching(identifier: "sidebar-list")
+            .matching(NSPredicate(format: "label == %@", "Baumarkt")).firstMatch
+        XCTAssertTrue(other.waitForExistence(timeout: 5))
+        other.press(forDuration: 1)
+        app.buttons["In neuem Fenster öffnen"].firstMatch.tap()
+        sleep(3)
+        attachScreenshot("zweites-fenster")
+        XCTAssertGreaterThan(app.windows.count, 1)
+        XCTAssertTrue(app.staticTexts["Baumarkt"].firstMatch.exists)
+    }
+
     func testShoppingInBothOrientations() {
         launch("dicht")
         app.buttons["Einkaufen"].tap()
@@ -206,5 +209,18 @@ final class WideTests: XCTestCase {
         resize(from: close.maxX + 8, to: screenSize.width - 4)
         attachScreenshot("wieder-breit")
         XCTAssertEqual(field.value as? String, "tom")
+    }
+}
+
+extension XCTestCase {
+    @MainActor var screenSize: CGSize { XCUIScreen.main.screenshot().image.size }
+
+    /// Zieht am Griff in der unteren Ecke des Fensters.
+    @MainActor func resize(from start: CGFloat, to end: CGFloat) {
+        let screen = XCUIApplication(bundleIdentifier: "com.apple.springboard").coordinate(withNormalizedOffset: .zero)
+        let y = screenSize.height - (start > screenSize.width - 40 ? 8 : 26)
+        screen.withOffset(CGVector(dx: start, dy: y))
+            .press(forDuration: 0.3, thenDragTo: screen.withOffset(CGVector(dx: end, dy: screenSize.height - 4)), withVelocity: .slow, thenHoldForDuration: 0.3)
+        sleep(2)
     }
 }

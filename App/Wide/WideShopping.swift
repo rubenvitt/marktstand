@@ -20,7 +20,7 @@ struct WideShopping: View {
     var body: some View {
         let entries = sections.flatMap(\.entries)
         let isLandscape = size.width > size.height
-        let stage = isLandscape ? min(max(size.width * 0.36, 320), 480) : max(260, size.height * 0.32)
+        let stage = isLandscape ? min(max(size.width * 0.32, 320), 460) : max(260, size.height * 0.32)
         let board = isLandscape ? CGSize(width: size.width - stage - StageShape.lean, height: size.height) : CGSize(width: size.width, height: size.height - stage)
         let layout = isLandscape ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
         layout {

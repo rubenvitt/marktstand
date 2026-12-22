@@ -14,9 +14,8 @@ struct WideChrome: ViewModifier {
             content
                 .background { sizeReader }
                 .toolbar { toolbar }
-                // Die Symbolleiste bleibt immer stehen: Sie hält Platz für die Fensterknöpfe, und einmal ausgeblendet
-                // käme sie nach dem Verbreitern in der Seitenleiste nicht wieder.
-                .toolbar(removing: screen.trip == nil ? nil : .sidebarToggle)
+                // Symbolleiste und Zurück-Taste bleiben auch schmal: Leer fiele die Leiste zusammen und die Fensterknöpfe
+                // lägen auf dem Titel. Einmal ausgeblendet käme sie nach dem Verbreitern auch nicht wieder.
                 .toolbarBackgroundVisibility(.hidden, for: .automatic)
                 .inspector(isPresented: Binding { isInspecting } set: { if !$0, screen.isWide { screen.editing = nil } }) { inspector }
                 .focusedSceneValue(\.listMenu, screen.menu)
