@@ -22,6 +22,7 @@ let package = Package(
         ),
         .target(name: "MarktstandDesign", dependencies: ["MarktstandCore"], resources: [.copy("Resources/Icons")]),
         .testTarget(name: "MarktstandCoreTests", dependencies: ["MarktstandCore"]),
+        .testTarget(name: "MarktstandDesignTests", dependencies: ["MarktstandDesign"]),
         .testTarget(name: "MarktstandStoreTests", dependencies: ["MarktstandStore"]),
     ],
     swiftLanguageModes: [.v6]
