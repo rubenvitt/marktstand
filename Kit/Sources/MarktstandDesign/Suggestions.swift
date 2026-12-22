@@ -230,7 +230,8 @@ private struct SmallSuggestions: View {
         }
         .padding(.leading, Metrics.margin)
         .padding(.top, 16)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        // `minWidth`, damit die festen Spalten ein schmaler werdendes Fenster nicht aufhalten.
+        .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
         .background {
             ForEach(Array(suggestions.enumerated()), id: \.element.id) { index, suggestion in
                 if index == 0 {
