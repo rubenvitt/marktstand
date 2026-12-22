@@ -6,6 +6,11 @@ import MarktstandCore
 public enum EnrichmentKind: String, Sendable {
     case image = "img-"
     case category = "cat-"
+
+    /// Name des Records, zugleich die `id` in der Datenbank.
+    func recordName(for article: String) -> String {
+        rawValue + SHA256.hash(data: Data(articleKey(for: article).utf8)).map { String(format: "%02x", $0) }.joined()
+    }
 }
 
 public enum EnrichmentOutcome: Equatable, Sendable {
@@ -26,7 +31,7 @@ extension SyncCoordinator {
         _ kind: EnrichmentKind, article: String, listID: String, generate: @Sendable () async throws -> String
     ) async throws -> EnrichmentOutcome {
         guard let list = try await store.db.read({ try ShoppingList.fetchOne($0, key: listID) }), list.isWritable else { return .unavailable }
-        let name = kind.rawValue + SHA256.hash(data: Data(articleKey(for: article).utf8)).map { String(format: "%02x", $0) }.joined()
+        let name = kind.recordName(for: article)
         let id = RecordID(zone: list.zone, name: name)
         guard claimsInFlight.insert(id).inserted else { return .waiting }
         defer { claimsInFlight.remove(id) }
@@ -63,6 +68,38 @@ extension SyncCoordinator {
         row.state.result = result
         row.needsUpload = true
         try await store.db.write { [row] in try row.save($0) }
+        if list.accountID != nil { await upload(row, list) }
+        return .done(result)
+    }
+
+    /// Ersetzt ein fertiges Ergebnis auf ausdrücklichen Wunsch, ohne Claim: Das alte bleibt gültig, bis das neue gespeichert ist.
+    /// Tippen zwei Geräte zugleich auf „Neu zeichnen“, zahlen beide.
+    func replaceResult(
+        _ kind: EnrichmentKind, article: String, listID: String, generate: @Sendable () async throws -> String
+    ) async throws -> EnrichmentOutcome {
+        guard let list = try await store.db.read({ try ShoppingList.fetchOne($0, key: listID) }), list.isWritable else { return .unavailable }
+        let name = kind.recordName(for: article)
+        let id = RecordID(zone: list.zone, name: name)
+        guard claimsInFlight.insert(id).inserted else { return .waiting }
+        defer { claimsInFlight.remove(id) }
+
+        var server: CloudRecord?
+        if list.accountID != nil {
+            guard list.zoneSaved else { return .unavailable }
+            server = try await transport.record(id, scope: list.scope)
+        }
+        let result = try await generate()
+        guard result.utf8.count <= Limits.result else { throw EnrichmentError.resultTooLarge }
+
+        let known = try await store.db.read { try Enrichment.fetchOne($0, key: ["listID": listID, "id": name]) }
+        var generation = known?.state.generation ?? 0
+        if case .enrichment(let state) = server?.content { generation = max(generation, state.generation) }
+        let row = Enrichment(
+            listID: listID, id: name,
+            state: EnrichmentState(
+                status: .done, claimToken: UUID().uuidString, result: result, generation: min(generation + 1, ItemState.maxRound)),
+            systemFields: server?.systemFields, needsUpload: true)
+        try await store.db.write { try row.save($0) }
         if list.accountID != nil { await upload(row, list) }
         return .done(result)
     }
@@ -150,8 +187,8 @@ extension SyncCoordinator {
                     continue
                 } catch CloudError.conflict(let server) {
                     guard case .enrichment(let state) = server.content else { return }
-                    if state.status == .done || row.state.status == .failed {
-                        // Das zuerst gespeicherte Ergebnis gilt, ein fremder Claim läuft weiter.
+                    if state.status == .done && state.generation >= row.state.generation || row.state.status == .failed {
+                        // Das zuerst gespeicherte Ergebnis gilt, außer das eigene ersetzt es. Ein fremder Claim läuft weiter.
                         row.state = state
                     } else {
                         row.systemFields = server.systemFields

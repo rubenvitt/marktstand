@@ -113,6 +113,12 @@ Lokal je Engine: stateSerialization
 4. Antwort zuerst lokal sichern, dann mit der Änderungsmarke des Claims hochladen.
 5. Ein anderes Gerät darf erst übernehmen, wenn es selbst 10 Minuten lang dieselbe Änderungsmarke gesehen hat, gemessen als verstrichene Zeit statt nach Uhrzeit. Die Übernahme läuft wieder über die Änderungsmarke.
 
+Zum Dienst selbst (Warteschlange, Limit, Schlüssel) siehe [schluessel.md](schluessel.md). Regeln für das Ergebnis:
+
+- **Auch ein Nein ist ein Ergebnis.** Zweimal abgelehntes Bild oder „unklar“ wird als `done` gespeichert (leeres Bild bzw. `unklar`), sonst bezahlte jedes Gerät noch einmal. `failed` steht nur für Störungen, die ein anderes Gerät lösen kann.
+- **„Neu zeichnen“ und „Platzhalter behalten“ laufen ohne Claim.** Das alte Bild gilt weiter, bis das neue gespeichert ist; dann ersetzt es die höhere `generation`. Tippen zwei zugleich, zahlen beide.
+- **Fremde Ergebnisse werden vor der Anzeige geprüft**, Bilder wie selbst erzeugte.
+
 - Der Hash ist nötig, weil Record-Namen nur ASCII und höchstens 255 Zeichen erlauben [B].
 - Ohne Netz kein Claim und kein Aufruf. Rein lokale Listen brauchen keinen Claim. Wer nur lesen darf, erzeugt nichts.
 - **Restrisiko:** Eine zweite Zahlung ist möglich, wenn ein Gerät nach dem Bezahlen abstürzt oder länger als die Frist ohne Netz ist. Derselbe Artikel in zwei Listen verschiedener Personen wird zweimal erzeugt.

@@ -345,6 +345,8 @@ public actor SyncCoordinator {
                 ?? Enrichment(listID: list.id, id: name, state: state)
             // Ein fertiges Ergebnis ist endgültig, auch das eigene noch nicht hochgeladene.
             if row.state.status == .done, state.status != .done { return true }
+            // Neu gezeichnet und noch nicht hochgeladen.
+            if row.needsUpload, row.state.generation > state.generation { return true }
             row.state = state
             row.systemFields = record.systemFields
             row.needsUpload = false
