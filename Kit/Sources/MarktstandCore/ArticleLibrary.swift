@@ -1,0 +1,140 @@
+import Foundation
+
+/// Was dieses Gerät über Käufe eines Artikels weiß.
+public struct ArticleUsage: Hashable, Sendable {
+    public var name: String
+    public var count: Int
+    public var lastBought: Date
+    public var quantity: Quantity?
+
+    public init(name: String, count: Int, lastBought: Date, quantity: Quantity? = nil) {
+        self.name = name
+        self.count = count
+        self.lastBought = lastBought
+        self.quantity = quantity
+    }
+}
+
+public struct Suggestion: Identifiable, Hashable, Sendable {
+    public var id: String
+    public var department: Department
+    public var request: ArticleRequest
+}
+
+/// Getippter Text, zerlegt und mit Vorschlägen für das letzte Stück.
+public struct EntryDraft: Hashable, Sendable {
+    public var text = ""
+    /// Alles, was die Eingabetaste übernimmt.
+    public var requests: [ArticleRequest] = []
+    /// Vorschläge samt eigenem Artikel, falls nichts passt. Bester zuerst.
+    public var suggestions: [Suggestion] = []
+    /// Das letzte Stück steht so noch nicht an erster Stelle der Vorschläge.
+    public var offersOwn = false
+
+    public init() {}
+
+    /// Ein Vorschlag ersetzt nur das letzte Stück: „Eier, mil“ und ein Tipp auf Milch ergeben beides.
+    public func requests(choosing suggestion: Suggestion) -> [ArticleRequest] { requests.dropLast() + [suggestion.request] }
+}
+
+/// Katalog, eigene Artikel, Korrekturen und Käufe in einem unveränderlichen Stand. Außerhalb des Hauptthreads bauen.
+public struct ArticleLibrary: Sendable {
+    private let catalog: [CatalogItem]
+    private let catalogIndex: ArticleIndex
+    private var index: ArticleIndex
+    private var corrections: [String: Department] = [:]
+    private var usage: [String: ArticleUsage] = [:]
+    private var usageByID: [String: Int] = [:]
+
+    public init(catalog: [CatalogItem]) {
+        self.catalog = catalog
+        catalogIndex = ArticleIndex(catalog)
+        index = catalogIndex
+    }
+
+    /// - Parameters:
+    ///   - knownNames: Namen aller je eingetragenen Artikel.
+    ///   - corrections: Eigene Abteilungen nach `articleKey`.
+    ///   - usage: Käufe nach `articleKey`.
+    public func updated(knownNames: [String], corrections: [String: Department], usage: [String: ArticleUsage]) -> ArticleLibrary {
+        var library = self
+        library.corrections = corrections
+        library.usage = usage
+        var seen: Set<String> = []
+        let own = (usage.values.map(\.name).sorted() + knownNames).filter {
+            catalogIndex.item(named: $0) == nil && seen.insert(articleKey(for: $0)).inserted
+        }
+        library.index = own.isEmpty ? catalogIndex : ArticleIndex(own.map {
+            CatalogItem(id: "own-" + articleKey(for: $0), name: $0, department: library.department(for: $0))
+        } + catalog)
+        library.usageByID = usage.values.reduce(into: [:]) { counts, usage in
+            if let item = library.index.item(named: usage.name) { counts[item.id, default: 0] += usage.count }
+        }
+        return library
+    }
+
+    /// Eigene Korrektur, Katalog, Wortregel, sonst „Sonstiges“.
+    public func department(for name: String) -> Department {
+        category(for: name, corrections: corrections, index: catalogIndex)?.department ?? .other
+    }
+
+    /// Name des Bildes, für eigene Artikel gibt es keins.
+    public func artworkID(for name: String) -> String? { catalogIndex.item(named: name)?.id }
+
+    /// „milch“ wird Milch, „Apfel“ Äpfel. Andere Synonyme bleiben stehen: Wer „Tabasco“ schreibt, will nicht irgendeine Chilisoße.
+    public func canonicalName(for typed: String) -> String {
+        guard let item = index.item(named: typed), Self.isSameWord(typed, item) else { return typed }
+        return item.name
+    }
+
+    private static func isSameWord(_ typed: String, _ item: CatalogItem) -> Bool {
+        let key = articleKey(for: typed)
+        if key == articleKey(for: item.name) || key == item.plural.map(articleKey) { return true }
+        // Einzahl steht als Synonym im Katalog: „Haselnuss“, „Haselnüsse“.
+        func stem(_ key: String) -> String {
+            [("ae", "a"), ("oe", "o"), ("ue", "u")].reduce(key) { $0.replacingOccurrences(of: $1.0, with: $1.1) }
+        }
+        let (a, b) = (stem(key), stem(articleKey(for: item.name)))
+        return abs(a.count - b.count) <= 2 && (a.hasPrefix(b) || b.hasPrefix(a))
+    }
+
+    public func request(for name: String, quantity: Quantity? = nil, note: String = "") -> ArticleRequest {
+        let name = canonicalName(for: name)
+        return ArticleRequest(
+            name: name, typed: quantity, unit: catalogIndex.item(named: name)?.unit,
+            last: usage[articleKey(for: name)]?.quantity, note: note)
+    }
+
+    public func requests(for text: String) -> [ArticleRequest] {
+        parseEntries(text) { index.item(named: $0) != nil }.map { request(for: $0.name, quantity: $0.quantity, note: $0.note) }
+    }
+
+    public func draft(for text: String, limit: Int = 4) -> EntryDraft {
+        var draft = EntryDraft()
+        draft.text = text
+        draft.requests = requests(for: text)
+        // Nach einem Komma beginnt etwas Neues, dazu gibt es noch nichts vorzuschlagen.
+        guard let last = draft.requests.last, let end = text.last(where: { !$0.isWhitespace }), !",;".contains(end) else { return draft }
+        draft.suggestions = index.search(last.name, usage: usageByID, limit: limit).map { item in
+            Suggestion(
+                id: item.id, department: department(for: item.name),
+                request: request(for: item.name, quantity: last.typed, note: last.note))
+        }
+        draft.offersOwn = draft.suggestions.first.map { articleKey(for: $0.request.name) != articleKey(for: last.name) } ?? false
+        if draft.suggestions.isEmpty {
+            draft.suggestions = [Suggestion(id: "own-" + articleKey(for: last.name), department: department(for: last.name), request: last)]
+        }
+        return draft
+    }
+
+    /// Zuletzt und häufig Gekauftes, je zur Hälfte, ohne das, was schon draufsteht.
+    public func recent(limit: Int, excluding keys: Set<String>) -> [Suggestion] {
+        let candidates = usage.filter { !keys.contains($0.key) }
+        let latest = candidates.sorted { ($0.value.lastBought, $1.key) > ($1.value.lastBought, $0.key) }
+        let frequent = candidates.sorted { ($0.value.count, $0.value.lastBought, $1.key) > ($1.value.count, $1.value.lastBought, $0.key) }
+        var seen: Set<String> = []
+        return (latest.prefix(limit / 2) + frequent + latest).filter { seen.insert($0.key).inserted }.prefix(limit).map {
+            Suggestion(id: $0.key, department: department(for: $0.value.name), request: request(for: $0.value.name))
+        }
+    }
+}
