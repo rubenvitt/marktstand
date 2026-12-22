@@ -15,7 +15,7 @@ let package = Package(
         .package(url: "https://github.com/groue/GRDB.swift", from: "7.12.1"),
     ],
     targets: [
-        .target(name: "MarktstandCore"),
+        .target(name: "MarktstandCore", resources: [.copy("Resources/catalog.json")]),
         .target(
             name: "MarktstandStore",
             dependencies: ["MarktstandCore", .product(name: "GRDB", package: "GRDB.swift")]
