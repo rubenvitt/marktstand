@@ -190,14 +190,14 @@ private extension SmartService {
     var task: String {
         switch self {
         case .jev: "Abteilungen zuordnen"
-        case .claude: "Bilder zeichnen"
+        case .claude: "Bilder zeichnen, neue Abteilungen"
         }
     }
 
     var privacy: String {
         switch self {
         case .jev: "Für Artikel, die die App nicht kennt, gehen der Name und bis zu fünf ähnliche eigene Zuordnungen an TypeSafe, sonst nichts. Der Schlüssel bleibt auf diesem iPhone."
-        case .claude: "Für Artikel ohne Bild gehen Name und Abteilung an Anthropic, sonst nichts. Das Bild sehen alle, die die Liste teilen. Der Schlüssel bleibt auf diesem iPhone."
+        case .claude: "Für Artikel ohne Bild gehen Name und Abteilung an Anthropic. Passt keine Abteilung, gehen der Name und die Namen aller Abteilungen dieser Liste dorthin, und Claude legt bei Bedarf eine neue an. Sonst nichts. Bild und Abteilung sehen alle, die die Liste teilen. Der Schlüssel bleibt auf diesem iPhone."
         }
     }
 }

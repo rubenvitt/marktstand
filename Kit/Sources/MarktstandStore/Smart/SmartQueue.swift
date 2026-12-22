@@ -9,6 +9,8 @@ struct SmartJob: Hashable, Sendable {
     var kind: EnrichmentKind
     var article: String
     var department: Department?
+    /// Katalog und Regeln kennen den Artikel nicht, zuerst antwortet Jev.
+    var needsJev = false
     var wish: SmartWish?
 
     var service: SmartService { kind == .category ? .jev : .claude }
@@ -17,7 +19,7 @@ struct SmartJob: Hashable, Sendable {
 public enum KeyCheck: Equatable, Sendable { case accepted, rejected, unreachable, missing }
 
 /// Ordnet unbekannte Artikel ein und zeichnet ihre Bilder, einen nach dem anderen.
-/// Eigene Korrektur, Katalog und lokale Regeln gehen immer vor.
+/// Eigene Korrektur, Katalog und lokale Regeln gehen immer vor. Bleibt es danach bei „Sonstiges“, entscheidet Claude.
 public actor SmartQueue {
     /// Gespeichert statt eines Bildes: Es bleibt beim Platzhalter, und kein Gerät bezahlt noch einmal.
     /// Nicht leer: Ob CloudKit einen leeren verschlüsselten Text zurückgibt, ist ungeprüft, und ohne Text gälte das Ergebnis als gescheitert.
@@ -218,10 +220,15 @@ public actor SmartQueue {
                 let done = try String.fetchSet(
                     db, sql: "SELECT id FROM enrichment WHERE listID = ? AND status = 'done' AND result IS NOT NULL", arguments: [list.id])
                 let results = try ListStore.results(db, listID: list.id)
+                let departments = results.departments
                 var seen: Set<String> = []
                 for item in try ListStore.visibleItems(db, listID: list.id) {
                     let article = item.state.name
-                    let local = item.state.category ?? category(for: article, corrections: corrections, index: index)?.department
+                    let known = category(for: article, corrections: corrections, index: index, departments: departments)
+                    let local = departments.resolve(item.state.category) ?? known?.department
+                    // Nur wer selbst „Sonstiges“ gewählt hat, meint es auch so.
+                    let isUndecided = departments.resolve(item.state.category) == nil
+                        && (known == nil || known?.department == .other && known?.source != .correction)
 
                     func add(_ kind: EnrichmentKind, isNeeded: Bool) {
                         let id = kind.recordName(for: article)
@@ -231,15 +238,18 @@ public actor SmartQueue {
                         guard state.attempts < Self.maxAttempts, state.notBefore.map({ $0 <= now }) ?? true, seen.insert(id).inserted else { return }
                         jobs.append(SmartJob(
                             listID: list.id, id: id, kind: kind, article: article,
-                            department: local ?? results.department(for: article), wish: state.wish))
+                            department: isUndecided ? nil : local, needsJev: local == nil, wish: state.wish))
                     }
                     add(.category, isNeeded: local == nil)
+                    add(.choice, isNeeded: isUndecided)
                     add(.image, isNeeded: index.item(named: article) == nil)
                 }
             }
             let foreign = Set(try ListStore.visibleLists(db).filter { $0.scope == .shared }.map(\.id))
-            func rank(_ job: SmartJob) -> Int { (foreign.contains(job.listID) ? 2 : 0) + (job.kind == .image ? 1 : 0) }
-            return (0..<4).flatMap { wanted in jobs.filter { rank($0) == wanted } }
+            // In dieser Folge baut jede Stufe schon auf der Antwort der vorigen auf.
+            let stages: [EnrichmentKind] = [.category, .choice, .image]
+            func rank(_ job: SmartJob) -> Int { (foreign.contains(job.listID) ? stages.count : 0) + stages.firstIndex(of: job.kind)! }
+            return (0..<2 * stages.count).flatMap { wanted in jobs.filter { rank($0) == wanted } }
         }
     }
 
@@ -260,6 +270,15 @@ public actor SmartQueue {
             outcome = try await coordinator.enrich(.category, article: job.article, listID: job.listID) {
                 try await self.categorize(job.article, for: job).department()?.rawValue ?? Jev.unclear
             }
+        case (nil, .choice):
+            let results = try await store.db.read { try ListStore.results($0, listID: job.listID) }
+            guard !job.needsJev || results.isUndecidedByJev(job.article) else { return }
+            outcome = try await coordinator.enrich(.choice, article: job.article, listID: job.listID) {
+                try await self.chooseDepartment(job, coordinator)?.rawValue ?? Jev.unclear
+            }
+        case (nil, .department):
+            // Wird nie ein Auftrag.
+            return
         case (nil, .image):
             outcome = try await coordinator.enrich(.image, article: job.article, listID: job.listID) {
                 try await self.draw(job).svg ?? Self.placeholder
@@ -289,6 +308,19 @@ public actor SmartQueue {
             let answer = try Jev.answer(from: $0)
             return (answer, SmartService.jev.cost(input: answer.inputTokens, output: 0))
         }
+    }
+
+    private func chooseDepartment(_ job: SmartJob, _ coordinator: SyncCoordinator) async throws -> Department? {
+        let departments = try await store.db.read { try ListStore.departments($0, listID: job.listID) }
+        let choice = try await pay(.claude, DepartmentPrompt.body(article: job.article, departments: departments), for: job) {
+            try DepartmentPrompt.choice(from: $0, article: job.article)
+        }
+        guard let choice else { return nil }
+        // Prüft Namen und Obergrenze noch einmal: Während des Aufrufs kann sich die Liste geändert haben.
+        let department = try store.addDepartment(named: choice.name, color: choice.color, after: choice.after ?? .pet, to: job.listID)
+        // Vor der Zuordnung, sonst zeigt sie bei den anderen kurz ins Leere.
+        if department?.isOwn == true { await coordinator.uploadEnrichments() }
+        return department
     }
 
     /// Jeder bezahlte Aufruf geht hier durch: erst buchen, dann senden, dann abrechnen.

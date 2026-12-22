@@ -42,11 +42,11 @@ public func sections(of items: [Item], library: ArticleLibrary) -> [ListSection]
     var departments: [Department: [ListEntry]] = [:]
     for key in order where seen.insert(key).inserted {
         guard let items = groups[key], let first = items.first else { continue }
-        let department = items.lazy.compactMap(\.state.category).first ?? library.department(for: first.state.name)
+        let department = items.lazy.compactMap { library.departments.resolve($0.state.category) }.first ?? library.department(for: first.state.name)
         departments[department, default: []].append(
             ListEntry(items: items, department: department, artwork: library.artwork(for: first.state.name)))
     }
-    return Department.allCases.compactMap { department in departments[department].map { ListSection(department: department, entries: $0) } }
+    return library.departments.all.compactMap { department in departments[department].map { ListSection(department: department, entries: $0) } }
 }
 
 /// Ein Gang durch den Laden. Nur auf dem Gerät, damit ein Neustart mitten im Einkauf nichts vergisst.
