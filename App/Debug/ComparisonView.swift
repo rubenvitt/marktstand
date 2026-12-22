@@ -135,7 +135,9 @@ struct ComparisonView: View {
                 icon = try await drawIcon(article: row.name, department: row.department, examples: examples) { prompt in
                     // Je Versuch eine neue Sitzung, wie bei Haiku ohne Verlauf.
                     let session = LanguageModelSession(instructions: prompt.system)
-                    return .svg(try await session.respond(to: prompt.user, generating: DeviceDrawing.self).content.svg)
+                    // Ohne Obergrenze zeichnet das kleine Modell minutenlang weiter. Ein Bild braucht rund 600 Token.
+                    let options = GenerationOptions(maximumResponseTokens: 1_500)
+                    return .svg(try await session.respond(to: prompt.user, options: options).content)
                 }
             } catch let error as CancellationError {
                 throw error
@@ -155,12 +157,6 @@ struct ComparisonView: View {
             samples.append(try await queue.sample(entry))
         }
     }
-}
-
-@Generable
-private struct DeviceDrawing {
-    @Guide(description: "Vollständiges SVG, beginnt mit <svg")
-    var svg: String
 }
 
 private struct ComparisonRow: Identifiable {
