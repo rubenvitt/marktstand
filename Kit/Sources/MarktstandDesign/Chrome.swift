@@ -54,6 +54,7 @@ public struct ScreenHeader<Trailing: View>: View {
     let detail: String?
     let sum: String?
     let isInline: Bool
+    private var onTitle: (() -> Void)?
     let trailing: Trailing
 
     public init(
@@ -65,6 +66,13 @@ public struct ScreenHeader<Trailing: View>: View {
         self.sum = sum
         self.isInline = isInline
         self.trailing = trailing()
+    }
+
+    /// Macht den Titel zur Taste mit Pfeil, etwa zum Wechseln der Liste.
+    public func onTitle(_ action: @escaping () -> Void) -> Self {
+        var copy = self
+        copy.onTitle = action
+        return copy
     }
 
     public var body: some View {
@@ -81,7 +89,21 @@ public struct ScreenHeader<Trailing: View>: View {
                         .fixedSize()
                     }
                     VStack(alignment: .leading, spacing: 0) {
-                        FittingName(name: title, role: .title)
+                        if let onTitle {
+                            Button(action: onTitle) {
+                                HStack(spacing: 8) {
+                                    FittingName(name: title, role: .title)
+                                    Image(systemName: "chevron.down")
+                                        .font(.system(size: isLarge ? 28 : 17, weight: .bold))
+                                        .padding(.top, 6)
+                                }
+                                .contentShape(.rect)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityHint("Listen wechseln und verwalten")
+                        } else {
+                            FittingName(name: title, role: .title)
+                        }
                         if inline { details }
                     }
                 }
@@ -174,6 +196,8 @@ public struct EntryBar: View {
             .tint(IconColor.blue.palette)
             .focused(focus)
             .submitLabel(.done)
+            // Korrekturen machten aus Produktnamen beim Bestätigen andere Wörter.
+            .autocorrectionDisabled()
             .onSubmit(onSubmit)
         }
         .font(.system(size: fontSize))
@@ -274,6 +298,52 @@ public struct UndoNotice: View {
         .accessibilityElement(children: .contain)
         .onChange(of: message, initial: true) {
             AccessibilityNotification.Announcement("\(message). Rückgängig möglich.").post()
+        }
+    }
+}
+
+/// Hinweis in einem Satz auf der Abteilungsfläche, mit einer Handlung.
+public struct NoticeLine: View {
+    let message: String
+    let actionTitle: String?
+    let action: () -> Void
+
+    public init(_ message: String, actionTitle: String? = nil, action: @escaping () -> Void = {}) {
+        self.message = message
+        self.actionTitle = actionTitle
+        self.action = action
+    }
+
+    public var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 12) {
+                text.frame(minWidth: 180, maxWidth: .infinity, alignment: .leading)
+                button
+            }
+            VStack(alignment: .leading, spacing: 0) {
+                text
+                button
+            }
+        }
+        .padding(.horizontal, Metrics.margin)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .contain)
+    }
+
+    private var text: some View {
+        Text(message).typeRole(.quantity).fixedSize(horizontal: false, vertical: true)
+    }
+
+    @ViewBuilder private var button: some View {
+        if let actionTitle {
+            Button(action: action) {
+                Text(actionTitle)
+                    .typeRole(.quantity, weight: .bold)
+                    .underline()
+                    .frame(minHeight: 44)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
         }
     }
 }

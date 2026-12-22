@@ -39,6 +39,8 @@ public struct EntryDraft: Hashable, Sendable {
 
 /// Katalog, eigene Artikel, Korrekturen und Käufe in einem unveränderlichen Stand. Außerhalb des Hauptthreads bauen.
 public struct ArticleLibrary: Sendable {
+    /// Ändert sich mit jedem Stand, damit die Oberfläche nicht den ganzen Index vergleichen muss.
+    public private(set) var version = UUID()
     private let catalog: [CatalogItem]
     private let catalogIndex: ArticleIndex
     private var index: ArticleIndex
@@ -58,6 +60,7 @@ public struct ArticleLibrary: Sendable {
     ///   - usage: Käufe nach `articleKey`.
     public func updated(knownNames: [String], corrections: [String: Department], usage: [String: ArticleUsage]) -> ArticleLibrary {
         var library = self
+        library.version = UUID()
         library.corrections = corrections
         library.usage = usage
         var seen: Set<String> = []
@@ -72,6 +75,8 @@ public struct ArticleLibrary: Sendable {
         }
         return library
     }
+
+    public var hasUsage: Bool { !usage.isEmpty }
 
     /// Eigene Korrektur, Katalog, Wortregel, sonst „Sonstiges“.
     public func department(for name: String) -> Department {

@@ -147,7 +147,7 @@ public struct DepartmentPairBand<Leading: View, Trailing: View>: View {
     }
 }
 
-private struct BandBackground: View {
+struct BandBackground: View {
     let department: Department
     let edge: BandEdge
     let isLast: Bool
