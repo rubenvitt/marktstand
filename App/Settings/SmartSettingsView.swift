@@ -194,10 +194,10 @@ private extension SmartService {
         }
     }
 
-    var privacy: String {
+    @MainActor var privacy: String {
         switch self {
-        case .jev: "Für Artikel, die die App nicht kennt, gehen der Name und bis zu fünf ähnliche eigene Zuordnungen an TypeSafe, sonst nichts. Der Schlüssel bleibt auf diesem iPhone."
-        case .claude: "Für Artikel ohne Bild gehen Name und Abteilung an Anthropic, sonst nichts. Das Bild sehen alle, die die Liste teilen. Der Schlüssel bleibt auf diesem iPhone."
+        case .jev: "Für Artikel, die die App nicht kennt, gehen der Name und bis zu fünf ähnliche eigene Zuordnungen an TypeSafe, sonst nichts. Der Schlüssel bleibt auf diesem \(deviceName)."
+        case .claude: "Für Artikel ohne Bild gehen Name und Abteilung an Anthropic, sonst nichts. Das Bild sehen alle, die die Liste teilen. Der Schlüssel bleibt auf diesem \(deviceName)."
         }
     }
 }

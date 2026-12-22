@@ -129,7 +129,7 @@ final class AppModel {
     }
 
     private static let signedOutNotice =
-        "Ohne iCloud-Anmeldung bleiben deine Listen nur auf diesem iPhone. Zum Teilen melde dich in den iOS-Einstellungen an."
+        "Ohne iCloud-Anmeldung bleiben deine Listen nur auf diesem \(deviceName). Zum Teilen melde dich in den \(deviceName == "Mac" ? "Systemeinstellungen" : deviceName == "iPad" ? "iPad-Einstellungen" : "iOS-Einstellungen") an."
 
     /// Führt eine lokale Änderung aus und zeigt Fehler an, statt sie zu verschlucken.
     func perform(_ action: () throws -> Void) {
