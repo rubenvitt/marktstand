@@ -72,7 +72,7 @@ public struct ItemContent: Identifiable, Equatable, Sendable {
 }
 
 /// Macht Ware samt Text zum Ziel: ein Element für VoiceOver, Haptik nur beim Antippen.
-private struct ItemButton<Label: View>: View {
+struct ItemButton<Label: View>: View {
     @State private var taps = 0
     @State private var feedback = SensoryFeedback.selection
     let item: ItemContent
@@ -127,7 +127,7 @@ struct StateMark: View {
     }
 }
 
-private struct SecondLine: View {
+struct SecondLine: View {
     let item: ItemContent
     let role: TypeRole
 
