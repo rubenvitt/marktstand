@@ -72,6 +72,14 @@ struct RecordMappingTests {
     }
 
     @Test func overlongTextIsShortenedAndRepaired() async throws {
+        // Ein einziges sichtbares Zeichen, aber 200 KB groß.
+        let accents = "e" + String(repeating: "\u{301}", count: 100_000)
+        let short = accents.limited(toBytes: 400)
+        #expect(short.utf8.count == 399 && short.limited(toBytes: 400) == short)
+        #expect("Äpfel".limited(toBytes: 1).isEmpty)
+        #expect(CloudRecord(broken("Enrichment", "img-1") { $0["claimToken"] = accents; $0["status"] = "claimed" }.ck).content
+            == .enrichment(EnrichmentState(status: .claimed, claimToken: accents.limited(toBytes: Limits.token), generation: 0)))
+
         let long = String(repeating: "x", count: 100_000)
         let device = try await deliver { item, _ in
             broken("Item", item.id) {
@@ -80,7 +88,7 @@ struct RecordMappingTests {
             }
         }
         let item = try #require(try device.items.first)
-        #expect(item.state.name.count == Limits.name && item.state.note.count <= Limits.note)
+        #expect(item.state.name.utf8.count == Limits.name && item.state.note.utf8.count <= Limits.note)
         #expect(item.isUnsent)
     }
 
@@ -93,7 +101,7 @@ struct RecordMappingTests {
         let long = try await deliver { _, _ in
             broken("List", "list") { $0.encryptedValues["name"] = String(repeating: "x", count: 100_000) }
         }
-        #expect(try long.list.state.name.count == Limits.name)
+        #expect(try long.list.state.name.utf8.count == Limits.name)
         // Fremder Typ unter bekanntem Namen.
         let foreign = try await deliver { item, _ in broken("Unsinn", item.id) { _ in } }
         #expect(try foreign.items.count == 1)

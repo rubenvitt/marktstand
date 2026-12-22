@@ -83,6 +83,7 @@ public final class ListStore: Sendable {
                 t.column("systemFields", .blob)
                 t.column("baseModifiedAt", .datetime)
                 t.column("notice", .text)
+                t.column("rejections", .integer).notNull()
                 t.primaryKey(["listID", "id"])
             }
             try db.create(table: "enrichment") { t in
@@ -284,8 +285,8 @@ public final class ListStore: Sendable {
             case .active:
                 if list.state != list.base { changes.append(.saveRecord(RecordID(zone: list.zone, name: RecordID.listName))) }
                 changes += try String.fetchAll(
-                    db, sql: "SELECT id FROM item WHERE listID = ? AND (systemFields IS NULL OR \(differs)) ORDER BY rowid",
-                    arguments: [list.id]
+                    db, sql: "SELECT id FROM item WHERE listID = ? AND rejections < ? AND (systemFields IS NULL OR \(differs)) ORDER BY rowid",
+                    arguments: [list.id, Item.maxRejections]
                 ).map { .saveRecord(RecordID(zone: list.zone, name: $0)) }
             }
         }

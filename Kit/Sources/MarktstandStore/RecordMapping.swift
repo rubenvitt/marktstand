@@ -58,7 +58,7 @@ extension CloudRecord {
             if status == .done, (result?.utf8.count).map({ $0 > Limits.result }) ?? true { status = .failed }
             let generation = record["generation"] as? Int ?? 0
             content = .enrichment(EnrichmentState(
-                status: status, claimToken: String((token ?? "").prefix(Limits.name)), result: status == .done ? result : nil,
+                status: status, claimToken: (token ?? "").limited(toBytes: Limits.token), result: status == .done ? result : nil,
                 generation: (0...ItemState.maxRound).contains(generation) ? generation : 0))
 
         case CKRecord.SystemType.share:

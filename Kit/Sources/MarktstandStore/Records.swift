@@ -2,12 +2,26 @@ import Foundation
 import GRDB
 import MarktstandCore
 
-/// Obergrenzen gegen überlange Texte. Sie gelten beim Schreiben und beim Empfang gleich, sonst bliebe eine Zeile ewig ungesendet.
+/// Obergrenzen in UTF-8-Bytes. Sie gelten beim Schreiben und beim Empfang gleich, sonst bliebe eine Zeile ewig ungesendet.
+/// Kürzen macht Texte nur kürzer: Auch Versionen mit verschiedenen Grenzen überschreiben sich nicht endlos.
 enum Limits {
-    static let name = 200
+    static let name = 400
+    /// Wie beim Zusammenfügen in `mergeItem`.
     static let note = 2_000
-    static let unit = 20
+    static let unit = 40
+    static let color = 40
+    static let token = 100
     static let result = 16_384
+}
+
+extension String {
+    /// Bytes statt Zeichen: Ein einziges Zeichen kann beliebig viele Akzente tragen.
+    func limited(toBytes limit: Int) -> String {
+        guard utf8.count > limit else { return self }
+        var end = utf8.index(startIndex, offsetBy: limit)
+        while Index(end, within: unicodeScalars) == nil { end = utf8.index(before: end) }
+        return String(unicodeScalars[..<end])
+    }
 }
 
 public struct ListState: Hashable, Sendable {
@@ -20,7 +34,7 @@ public struct ListState: Hashable, Sendable {
     }
 
     var clamped: ListState {
-        ListState(name: String(name.prefix(Limits.name)), color: color.map { String($0.prefix(Limits.unit)) })
+        ListState(name: name.limited(toBytes: Limits.name), color: color?.limited(toBytes: Limits.color))
     }
 }
 
@@ -62,7 +76,12 @@ public struct Item: Identifiable, Hashable, Sendable {
     var systemFields: Data?
     var baseModifiedAt: Date?
     public var notice: String?
+    /// Wie oft der Server unter der ID dieses Artikels etwas Unlesbares hatte. Danach bekam er jeweils eine neue.
+    var rejections = 0
+    static let maxRejections = 3
 
+    /// Wird nicht mehr gesendet und braucht einen Hinweis in der Oberfläche.
+    public var isBlocked: Bool { rejections >= Self.maxRejections }
     /// Wartet noch auf iCloud.
     public var isUnsent: Bool { systemFields == nil || state != base }
 }
@@ -161,9 +180,9 @@ extension ItemState {
 
     var clamped: ItemState {
         var copy = self
-        copy.name = String(name.prefix(Limits.name))
-        copy.note = String(note.prefix(Limits.note))
-        if let unit = quantity?.unit { copy.quantity?.unit = String(unit.prefix(Limits.unit)) }
+        copy.name = name.limited(toBytes: Limits.name)
+        copy.note = note.limited(toBytes: Limits.note)
+        if let unit = quantity?.unit { copy.quantity?.unit = unit.limited(toBytes: Limits.unit) }
         return copy
     }
 }
@@ -179,6 +198,7 @@ extension Item: FetchableRecord, PersistableRecord {
         systemFields = row["systemFields"]
         baseModifiedAt = row["baseModifiedAt"]
         notice = row["notice"]
+        rejections = row["rejections"]
     }
 
     public func encode(to container: inout PersistenceContainer) {
@@ -198,6 +218,7 @@ extension Item: FetchableRecord, PersistableRecord {
         container["systemFields"] = systemFields
         container["baseModifiedAt"] = baseModifiedAt
         container["notice"] = notice
+        container["rejections"] = rejections
     }
 }
 

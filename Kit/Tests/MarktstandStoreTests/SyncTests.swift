@@ -269,6 +269,39 @@ struct SyncTests {
         #expect(try pair.b.item("Eier").isUnsent)
     }
 
+    /// Ein manipulierter Client belegt bekannte Record-Namen mit fremden Typen.
+    @Test func foreignRecordUnderKnownNameMovesItemWithoutLoop() async throws {
+        let pair = try await Pair()
+        let zone = try pair.a.list.zone
+        func occupy(_ name: String) async throws {
+            _ = try await pair.cloud.save(CloudRecord(id: RecordID(zone: zone, name: name), content: .unknown), by: "anna", force: true)
+        }
+        let old = try pair.a.item("Milch").id
+        try await occupy(old)
+        try pair.a.setQuantity(Quantity(2, "l"), "Milch")
+        await pair.a.sync.syncNow()
+        #expect(try pair.a.item("Milch").id != old)
+        #expect(try !pair.a.item("Milch").isUnsent)
+
+        // Der Angreifer folgt jedem Umzug: Nach der Obergrenze ist Ruhe, der Artikel bleibt sichtbar.
+        for _ in 0..<5 {
+            try await occupy(pair.a.item("Milch").id)
+            try pair.a.setQuantity(Quantity((pair.a.item("Milch").state.quantity?.amount ?? 0) + 1), "Milch")
+            await pair.a.sync.syncNow()
+        }
+        #expect(try pair.a.item("Milch").isBlocked && pair.a.item("Milch").isUnsent)
+        let before = await pair.a.transport.sentBatches
+        await pair.a.sync.syncNow()
+        #expect(await pair.a.transport.sentBatches == before)
+
+        // Der Listenname kann nicht umziehen, darf aber nicht kreisen.
+        try await occupy("list")
+        try await pair.a.store.db.write { try $0.execute(sql: "UPDATE list SET name = 'Neu'") }
+        await pair.a.sync.syncNow()
+        #expect(await pair.a.transport.sentBatches == before + 1)
+        #expect(try pair.a.list.state.name == "Neu")
+    }
+
     @Test func lateEventOfOldEngineIsIgnored() async throws {
         let pair = try await Pair()
         await pair.b.transport.emit(.zonesFetched(modified: [], deleted: [try pair.b.list.zone: .purged]), .shared, epoch: 0)

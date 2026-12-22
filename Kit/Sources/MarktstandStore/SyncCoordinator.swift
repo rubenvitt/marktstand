@@ -211,7 +211,8 @@ public actor SyncCoordinator {
             switch error {
             case .tokenExpired:
                 tokenExpired.insert(scope)
-                syncSoon()
+                // Während eines Abgleichs kümmert sich `fetch` darum. Eine Wiederholung ergäbe bei Dauerfehlern eine Endlosschleife.
+                if !isSyncing { syncSoon() }
             case .zonePurged: try store.db.write { try lose($0, zone, scope, .purged) }
             default: break
             }
@@ -242,7 +243,9 @@ public actor SyncCoordinator {
             return try store.db.write { db in
                 for record in saved { try confirm(db, record, scope) }
                 var retry = Set(saved.map(\.id))
-                for (id, error) in failedSaves where try handleFailedSave(db, id, error, scope) { retry.insert(id) }
+                for (id, error) in failedSaves {
+                    if let again = try handleFailedSave(db, id, error, scope) { retry.insert(again) }
+                }
                 for id in deleted where id.name == RecordID.shareName { try finishLeaving(db, id.zone, scope) }
                 for (id, error) in failedDeletes {
                     switch error {
@@ -265,7 +268,7 @@ public actor SyncCoordinator {
                     guard list.state != list.base else { return nil }
                     return CloudRecord(id: id, content: .list(list.state), systemFields: list.systemFields)
                 }
-                guard var item = try Item.fetchOne(db, key: ["listID": list.id, "id": id.name]), item.isUnsent else { return nil }
+                guard var item = try Item.fetchOne(db, key: ["listID": list.id, "id": id.name]), item.isUnsent, !item.isBlocked else { return nil }
                 if item.base == nil {
                     // Geht die Antwort verloren, ist dieser Stand die gemeinsame Basis für den Merge.
                     item.base = item.state
@@ -282,8 +285,14 @@ public actor SyncCoordinator {
     // MARK: - Serverstände übernehmen
 
     /// Für normal Empfangenes, Konflikte und den Vollabgleich. Alle Felder können manipuliert sein.
-    private func applyServerRecord(_ db: Database, _ record: CloudRecord, _ scope: CloudScope) throws {
-        guard record.id.zone.isList, var list = try Self.findOrCreateList(db, record.id.zone, scope), list.status == .active else { return }
+    /// `false`, wenn der Record nichts Verwertbares enthält. `isCurrent`: sicher der neueste Stand, ohne Vergleich der Zeit.
+    @discardableResult
+    private func applyServerRecord(_ db: Database, _ record: CloudRecord, _ scope: CloudScope, isCurrent: Bool = false) throws -> Bool {
+        guard record.id.zone.isList, var list = try Self.findOrCreateList(db, record.id.zone, scope), list.status == .active else { return false }
+        func isOutdated(_ known: Date?) -> Bool {
+            guard !isCurrent, let known, let date = record.modifiedAt else { return false }
+            return date < known
+        }
         let name = record.id.name
 
         switch record.content {
@@ -293,7 +302,7 @@ public actor SyncCoordinator {
             try list.update(db)
 
         case .list(let server) where name == RecordID.listName:
-            if let known = list.baseModifiedAt, let date = record.modifiedAt, date < known { return }
+            if isOutdated(list.baseModifiedAt) { return true }
             if let clean = server?.clamped {
                 list.state = ListState(
                     name: Self.merge(\.name, list, clean), color: Self.merge(\.color, list, clean))
@@ -306,7 +315,7 @@ public actor SyncCoordinator {
 
         case .item(let raw, let unreadable) where name != RecordID.listName && !record.id.isEnrichment:
             var item = try Item.fetchOne(db, key: ["listID": list.id, "id": name])
-            if let known = item?.baseModifiedAt, let date = record.modifiedAt, date < known { return }
+            if isOutdated(item?.baseModifiedAt) { return true }
 
             var server = raw.clamped
             var base = raw
@@ -335,7 +344,7 @@ public actor SyncCoordinator {
             var row = try Enrichment.fetchOne(db, key: ["listID": list.id, "id": name])
                 ?? Enrichment(listID: list.id, id: name, state: state)
             // Ein fertiges Ergebnis ist endgültig, auch das eigene noch nicht hochgeladene.
-            if row.state.status == .done, state.status != .done { return }
+            if row.state.status == .done, state.status != .done { return true }
             row.state = state
             row.systemFields = record.systemFields
             row.needsUpload = false
@@ -343,7 +352,9 @@ public actor SyncCoordinator {
 
         default:
             log(scope, "Unbekannter Record übersprungen", nil)
+            return false
         }
+        return true
     }
 
     /// Artikel werden nie hart gelöscht. Passiert es doch, wird der lokale Stand neu gesendet.
@@ -378,19 +389,19 @@ public actor SyncCoordinator {
         }
     }
 
-    /// `true`, wenn sofort erneut gesendet werden soll. Netz- und Lastfehler wiederholt die Engine selbst.
-    private func handleFailedSave(_ db: Database, _ id: RecordID, _ error: CloudError, _ scope: CloudScope) throws -> Bool {
-        guard var list = try Self.list(db, id.zone, scope) else { return false }
+    /// Liefert die ID, die sofort erneut gesendet werden soll. Netz- und Lastfehler wiederholt die Engine selbst.
+    private func handleFailedSave(_ db: Database, _ id: RecordID, _ error: CloudError, _ scope: CloudScope) throws -> RecordID? {
+        guard var list = try Self.list(db, id.zone, scope) else { return nil }
         switch error {
         case .conflict(let server):
-            try applyServerRecord(db, server, scope)
-            return true
+            if try applyServerRecord(db, server, scope, isCurrent: true) { return id }
+            return try replaceID(db, list, id, scope)
         case .unknownItem:
             let known = id.name == RecordID.listName
                 ? list.systemFields != nil
                 : try Item.fetchOne(db, key: ["listID": list.id, "id": id.name])?.systemFields != nil
             try Self.forgetServerVersion(db, list.id, id.name)
-            return known
+            return known ? id : nil
         case .zoneNotFound:
             try lose(db, id.zone, scope, .deleted)
         case .zonePurged:
@@ -402,7 +413,21 @@ public actor SyncCoordinator {
             break
         }
         log(scope, "Nicht gesendet", error)
-        return false
+        return nil
+    }
+
+    /// Unter dieser ID liegt etwas Fremdes: Der Artikel zieht auf eine neue ID um, statt still zu verschwinden.
+    /// Nach `Item.maxRejections` Umzügen ist Schluss, sonst liefe ein manipulierter Client uns endlos hinterher.
+    private func replaceID(_ db: Database, _ list: ShoppingList, _ id: RecordID, _ scope: CloudScope) throws -> RecordID? {
+        let new = RecordID(zone: id.zone, name: UUID().uuidString)
+        // Der Name der Liste hat eine feste ID: Er wartet bis zum nächsten Abgleich.
+        try db.execute(sql: """
+            UPDATE item SET id = ?, base_name = NULL, systemFields = NULL, baseModifiedAt = NULL, rejections = rejections + 1
+            WHERE listID = ? AND id = ?
+            """, arguments: [new.name, list.id, id.name])
+        guard db.changesCount > 0 else { return nil }
+        log(scope, "Artikel erhält eine neue ID", nil)
+        return new
     }
 
     /// Zugriff auf eine Zone verloren. Ungesendetes bleibt stehen, bis der Nutzer entscheidet.
