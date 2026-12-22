@@ -45,12 +45,19 @@ public struct VectorIcon: Hashable, Sendable {
     /// Nimmt nur die erlaubte Teilmenge an. Alles andere wird abgewiesen, nie repariert.
     public init(svg: String) throws(SVGRejection) {
         guard svg.utf8.count <= 8_192 else { throw SVGRejection(reason: "größer als 8 KB") }
-        // Hält DOCTYPE, Entities, CDATA, Kommentare und Verarbeitungsanweisungen vom XML-Parser fern.
-        guard !svg.contains("<!"), !svg.contains("<?"), !svg.contains("&") else {
-            throw SVGRejection(reason: "unerlaubtes XML")
+        // Auf Bytes prüfen, denn der XML-Parser liest Bytes und rät die Kodierung. Die Teilmenge ist reines ASCII,
+        // ohne NUL und Byte-Marke bleibt nichts zu raten.
+        let bytes = Array(svg.utf8)
+        guard bytes.allSatisfy({ (0x20..<0x7F).contains($0) || isSpace($0) }) else {
+            throw SVGRejection(reason: "unerlaubtes Zeichen")
         }
+        guard bytes.drop(while: isSpace).starts(with: "<svg".utf8) else { throw SVGRejection(reason: "beginnt nicht mit svg") }
+        // Hält DOCTYPE, Entities, CDATA, Kommentare und Verarbeitungsanweisungen vom XML-Parser fern.
+        let hasMarkup = zip(bytes, bytes.dropFirst()).contains { $0 == UInt8(ascii: "<") && ($1 == UInt8(ascii: "!") || $1 == UInt8(ascii: "?")) }
+        guard !hasMarkup, !bytes.contains(UInt8(ascii: "&")) else { throw SVGRejection(reason: "unerlaubtes XML") }
         let reader = SVGReader()
-        let parser = XMLParser(data: Data(svg.utf8))
+        let parser = XMLParser(data: Data(bytes))
+        parser.shouldResolveExternalEntities = false
         parser.delegate = reader
         let isWellFormed = parser.parse()
         if let rejection = reader.rejection { throw rejection }
@@ -64,8 +71,12 @@ private let svgNamespace = "http://www.w3.org/2000/svg"
 private let maxShapes = 12
 private let maxGroupDepth = 4
 private let maxPathBytes = 2_048
+private let maxAttributeBytes = 256
+private let maxTransforms = 8
 private let maxPathCommands = 256
 private let maxNumber = 1_000.0
+
+private func isSpace(_ byte: UInt8) -> Bool { [0x20, 0x09, 0x0A, 0x0D].contains(byte) }
 
 /// Matrix in SVG-Reihenfolge. `CGAffineTransform` läge in CoreGraphics, dieses Paket nutzt nur Foundation.
 private struct Affine {
@@ -127,6 +138,9 @@ private final class SVGReader: NSObject, XMLParserDelegate {
     }
 
     private func open(_ element: String, _ attributes: [String: String]) throws(SVGRejection) {
+        guard attributes.allSatisfy({ $1.utf8.count <= ($0 == "d" || $0 == "points" ? maxPathBytes : maxAttributeBytes) }) else {
+            throw SVGRejection(reason: "Attribut zu lang")
+        }
         guard !isInsideShape else { throw SVGRejection(reason: "Element in einer Form") }
         guard var context = contexts.last else {
             guard element == "svg", attributes["viewBox"] == "0 0 96 96",
@@ -179,8 +193,7 @@ extension PathCommand {
     fileprivate func applying(_ transform: Affine) throws(SVGRejection) -> PathCommand {
         func map(_ point: IconPoint) throws(SVGRejection) -> IconPoint {
             let point = transform.map(point)
-            // NaN fällt hier ebenfalls durch.
-            guard abs(point.x) <= maxNumber, abs(point.y) <= maxNumber else { throw SVGRejection(reason: "Koordinate zu groß") }
+            guard point.x.isFinite, point.y.isFinite, abs(point.x) <= maxNumber, abs(point.y) <= maxNumber else { throw SVGRejection(reason: "Koordinate zu groß") }
             return point
         }
         switch self {
@@ -208,9 +221,9 @@ private func outline(of element: String, _ attributes: [String: String]) throws(
         return try parsePath(attributes["d"] ?? "")
     case "circle":
         let radius = try size("r")
-        return ellipse(try value("cx"), try value("cy"), radius, radius)
+        return try ellipse(try value("cx"), try value("cy"), radius, radius)
     case "ellipse":
-        return ellipse(try value("cx"), try value("cy"), try size("rx"), try size("ry"))
+        return try ellipse(try value("cx"), try value("cy"), try size("rx"), try size("ry"))
     case "rect":
         return try rectangle(
             try value("x"), try value("y"), try size("width"), try size("height"),
@@ -229,9 +242,9 @@ private func outline(of element: String, _ attributes: [String: String]) throws(
     }
 }
 
-private func ellipse(_ cx: Double, _ cy: Double, _ rx: Double, _ ry: Double) -> [PathCommand] {
+private func ellipse(_ cx: Double, _ cy: Double, _ rx: Double, _ ry: Double) throws(SVGRejection) -> [PathCommand] {
     let right = IconPoint(x: cx + rx, y: cy), left = IconPoint(x: cx - rx, y: cy)
-    return [.move(right)]
+    return try [.move(right)]
         + arc(from: right, to: left, rx, ry, rotation: 0, large: false, sweep: true)
         + arc(from: left, to: right, rx, ry, rotation: 0, large: false, sweep: true)
         + [.close]
@@ -244,11 +257,11 @@ private func rectangle(
     let rx = min(rx ?? ry ?? 0, width / 2), ry = min(ry ?? rx, height / 2)
     guard rx >= 0, ry >= 0 else { throw SVGRejection(reason: "negativer Radius") }
     let (right, bottom) = (x + width, y + height)
-    func corner(_ x1: Double, _ y1: Double, _ x2: Double, _ y2: Double) -> [PathCommand] {
+    func corner(_ x1: Double, _ y1: Double, _ x2: Double, _ y2: Double) throws(SVGRejection) -> [PathCommand] {
         let start = IconPoint(x: x1, y: y1)
-        return [.line(start)] + arc(from: start, to: IconPoint(x: x2, y: y2), rx, ry, rotation: 0, large: false, sweep: true)
+        return try [.line(start)] + arc(from: start, to: IconPoint(x: x2, y: y2), rx, ry, rotation: 0, large: false, sweep: true)
     }
-    return [.move(IconPoint(x: x + rx, y: y))]
+    return try [.move(IconPoint(x: x + rx, y: y))]
         + corner(right - rx, y, right, y + ry)
         + corner(right, bottom - ry, right - rx, bottom)
         + corner(x + rx, bottom, x, bottom - ry)
@@ -256,14 +269,17 @@ private func rectangle(
         + [.close]
 }
 
+private let tiny = 1e-6
+
 /// Bogen in Endpunktform nach SVG 1.1, Anhang F.6, als kubische Kurven zu höchstens 90°.
 private func arc(
     from start: IconPoint, to end: IconPoint, _ radiusX: Double, _ radiusY: Double,
     rotation: Double, large: Bool, sweep: Bool
-) -> [PathCommand] {
+) throws(SVGRejection) -> [PathCommand] {
     if start == end { return [] }
     var (rx, ry) = (abs(radiusX), abs(radiusY))
-    if rx == 0 || ry == 0 { return [.line(end)] }
+    // Winzige Werte führten unten zu 0/0; sichtbar ist ein solcher Bogen ohnehin nicht.
+    if rx < tiny || ry < tiny || hypot(start.x - end.x, start.y - end.y) < tiny { return [.line(end)] }
 
     let (cosine, sine) = (cos(rotation * .pi / 180), sin(rotation * .pi / 180))
     let (dx, dy) = ((start.x - end.x) / 2, (start.y - end.y) / 2)
@@ -282,6 +298,8 @@ private func arc(
     var delta = atan2(-uy - cy, -ux - cx) - first
     if sweep, delta <= 0 { delta += 2 * .pi }
     if !sweep, delta >= 0 { delta -= 2 * .pi }
+
+    guard [rx, ry, cx, cy, first, delta].allSatisfy(\.isFinite) else { throw SVGRejection(reason: "Bogen nicht berechenbar") }
 
     let middle = IconPoint(x: (start.x + end.x) / 2, y: (start.y + end.y) / 2)
     func point(_ unitX: Double, _ unitY: Double) -> IconPoint {
@@ -303,7 +321,6 @@ private func arc(
 // MARK: - Pfad und Transformation
 
 private func parsePath(_ text: String) throws(SVGRejection) -> [PathCommand] {
-    guard text.utf8.count <= maxPathBytes else { throw SVGRejection(reason: "Pfad zu lang") }
     var scanner = NumberScanner(text)
     var commands: [PathCommand] = []
     var current = IconPoint.zero, start = IconPoint.zero
@@ -377,7 +394,7 @@ private func parsePath(_ text: String) throws(SVGRejection) -> [PathCommand] {
                 scanner.skipComma()
                 let sweep = try scanner.flag()
                 let end = try nextPointAfterComma()
-                commands += arc(from: current, to: end, radii.x, radii.y, rotation: rotation, large: large, sweep: sweep)
+                commands += try arc(from: current, to: end, radii.x, radii.y, rotation: rotation, large: large, sweep: sweep)
                 current = end
             default:
                 throw SVGRejection(reason: "unbekannter Pfadbefehl")
@@ -391,14 +408,16 @@ private func parsePath(_ text: String) throws(SVGRejection) -> [PathCommand] {
 
 private func parseTransform(_ text: String) throws(SVGRejection) -> Affine {
     var result = Affine()
-    for part in text.matches(of: /\s*,?\s*([a-zA-Z]+)\s*\(([^()]*)\)|(.+)/.dotMatchesNewlines()) {
-        guard let name = part.1, let list = part.2 else {
-            if part.0.allSatisfy(\.isWhitespace) { continue }
-            throw SVGRejection(reason: "ungültige Transformation")
-        }
-        var scanner = NumberScanner(String(list))
+    var scanner = NumberScanner(text)
+    var count = 0
+    while !scanner.isAtEnd {
+        if count > 0 { scanner.skipComma() }
+        count += 1
+        guard count <= maxTransforms else { throw SVGRejection(reason: "zu viele Transformationen") }
+        let name = scanner.word()
+        guard scanner.consume("(") else { throw SVGRejection(reason: "ungültige Transformation") }
         var values = [try scanner.number()]
-        while !scanner.isAtEnd {
+        while !scanner.consume(")") {
             scanner.skipComma()
             values.append(try scanner.number())
         }
@@ -444,7 +463,7 @@ private struct NumberScanner {
     private var next: UInt8? { position < bytes.count ? bytes[position] : nil }
 
     private mutating func skipSpace() {
-        while let next, [0x20, 0x09, 0x0A, 0x0D].contains(next) { position += 1 }
+        while let next, isSpace(next) { position += 1 }
     }
 
     private mutating func skip(_ characters: String) -> Bool {
@@ -460,9 +479,19 @@ private struct NumberScanner {
         }
     }
 
-    mutating func skipComma() {
+    mutating func consume(_ character: String) -> Bool {
         skipSpace()
-        _ = skip(",")
+        return skip(character)
+    }
+
+    mutating func skipComma() { _ = consume(",") }
+
+    /// Buchstabenfolge, leer bei allem anderen.
+    mutating func word() -> String {
+        skipSpace()
+        let start = position
+        while let next, Character(UnicodeScalar(next)).isLetter { position += 1 }
+        return String(decoding: bytes[start..<position], as: UTF8.self)
     }
 
     /// Nach einem Komma muss eine Zahl folgen, das prüft der nächste Aufruf von `number`.
