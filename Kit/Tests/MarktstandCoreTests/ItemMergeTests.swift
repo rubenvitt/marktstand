@@ -111,14 +111,30 @@ struct ItemMergeTests {
         }
     }
 
-    /// Lücke der Regel in docs/sync.md: Rundennummern sind nicht eindeutig, wenn zwei Geräte unabhängig zurückholen.
+    @Test func checkedItemNamesConcurrentQuantity() {
+        bothWays(edited { $0.check() }, edited { $0.quantity = Quantity(3, "l") }) { item, notices in
+            #expect(item.isVisible && !item.isOpen)
+            #expect(item.quantity == Quantity(3, "l"))
+            #expect(notices == [.checkedDespiteNewQuantity(Quantity(3, "l"))])
+        }
+        // Wer die neue Menge kannte und abhakt, braucht keinen Hinweis.
+        let changed = edited { $0.quantity = Quantity(3, "l") }
+        #expect(mergeItem(base: milk, local: milk, server: edited(changed) { $0.check() }).notices.isEmpty)
+        #expect(mergeItem(base: changed, local: edited(changed) { $0.check() }, server: changed).notices.isEmpty)
+    }
+
+    /// Beide neuen Runden heißen 2, trotzdem darf der fremde Haken den eigenen Wunsch nicht schließen.
     @Test func independentReopenSurvivesForeignCheck() {
         let base = edited { $0.check() }
         let reopened = edited(base) { $0.reopen() }
-        let reopenedAndBought = edited(reopened) { $0.check() }
-        withKnownIssue("Beide Runden heißen 2, der fremde Haken schließt auch den neuen Wunsch") {
-            #expect(mergeItem(base: base, local: reopened, server: reopenedAndBought).item.isOpen)
+        for closed in [edited(reopened) { $0.check() }, edited(reopened) { $0.delete() }] {
+            for (local, server) in [(reopened, closed), (closed, reopened)] {
+                let item = mergeItem(base: base, local: local, server: server).item
+                #expect(item.isOpen && item.round == 3)
+            }
         }
+        let closed = edited(reopened) { $0.check() }
+        #expect(!mergeItem(base: base, local: closed, server: closed).item.isOpen)
     }
 }
 
@@ -160,10 +176,14 @@ struct UntrustedServerTests {
     @Test func roundStopsAtLimit() {
         let limit = ItemState.maxRound
         var item = withCounters((limit - 1, limit - 1, 0))
-        item.reopen()
+        let reopened = item.reopen()
+        #expect(reopened)
         #expect(item.isOpen && item.round == limit)
+        let stillOpen = item.reopen()
+        #expect(stillOpen)
         item.check()
-        item.reopen()
+        let reopenedAtLimit = item.reopen()
+        #expect(!reopenedAtLimit)
         #expect(!item.isOpen && item.round == limit)
         for round in [Int.max, Int.min] {
             var broken = withCounters((round, round, round))
@@ -217,14 +237,23 @@ private struct SplitMix: RandomNumberGenerator {
 private struct Server {
     var item = milk
     var tag = 0
+    var knownWishes: Set<Int> = [0]
 }
 
 private struct Device {
     var base = milk
     var local = milk
     var tag = 0
+    /// Welche „bitte kaufen“ dieses Gerät gesehen hat, das erste steckt im Ausgangsstand.
+    var knownWishes: Set<Int> = [0]
+    /// Traf ein eigener Wunsch auf einen noch offenen Artikel, ist es derselbe Einkauf: Milch steht einmal da.
+    var absorbedWishes: Set<Int> = []
 
     mutating func fetch(_ server: Server) {
+        if tag != server.tag, local.isOpen, server.item.isOpen {
+            absorbedWishes.formUnion(knownWishes.subtracting(server.knownWishes))
+        }
+        knownWishes.formUnion(server.knownWishes)
         guard tag != server.tag else { return }
         local = mergeItem(base: base, local: local, server: server.item).item
         base = server.item
@@ -235,6 +264,7 @@ private struct Device {
         fetch(server) // wie serverRecordChanged: erst zusammenführen, dann auf der neuen Marke speichern
         guard local != base else { return }
         server.item = local
+        server.knownWishes = knownWishes
         server.tag += 1
         base = local
         tag = server.tag
@@ -244,20 +274,26 @@ private struct Device {
 @Test(arguments: [false, true])
 func randomRunsConvergeAndLoseNothing(manipulated: Bool) {
     var random = SplitMix(state: 1)
-    for run in 0..<10_000 {
+    for run in 0..<50_000 {
         var server = Server()
         var devices = Array(repeating: Device(), count: 3)
+        var wishes: Set<Int> = [0], closedWishes: Set<Int> = []
         var closedRounds: Set<Int> = [] // Protokoll echter Handlungen, unabhängig von den Zählern im Merge
         for _ in 0..<Int.random(in: 1...16, using: &random) {
             let i = Int.random(in: 0..<3, using: &random)
             switch Int.random(in: 0..<(manipulated ? 10 : 9), using: &random) {
             case 0 where devices[i].local.isOpen:
                 devices[i].local.check()
+                closedWishes.formUnion(devices[i].knownWishes)
                 closedRounds.insert(devices[i].local.round)
             case 1 where devices[i].local.isVisible:
                 devices[i].local.delete()
+                closedWishes.formUnion(devices[i].knownWishes)
                 closedRounds.insert(devices[i].local.round)
-            case 2: devices[i].local.reopen()
+            case 2 where !devices[i].local.isOpen:
+                devices[i].local.reopen()
+                devices[i].knownWishes.insert(wishes.count)
+                wishes.insert(wishes.count)
             case 3: devices[i].local.quantity = [nil, Quantity(2, "l"), Quantity(3, "l"), Quantity(500, "ml")].randomElement(using: &random)!
             case 4: devices[i].local.note = ["", "a", "b", "c"].randomElement(using: &random)!
             case 5: devices[i].local.name = ["Milch", "Hafermilch", "Vollmilch"].randomElement(using: &random)!
@@ -276,6 +312,11 @@ func randomRunsConvergeAndLoseNothing(manipulated: Bool) {
         let final = server.item
         #expect(devices.allSatisfy { $0.local == final && $0.base == final }, "Lauf \(run) läuft nicht zusammen")
         #expect(final.sanitized(fallback: nil) == final, "Lauf \(run): unmögliche Werte überleben")
+        // Strenger als die Rundennummer: Nur wer einen Wunsch kannte, konnte ihn erledigen.
+        if !manipulated {
+            let settled = devices.reduce(closedWishes) { $0.union($1.absorbedWishes) }
+            #expect(final.isOpen || wishes.isSubset(of: settled), "Lauf \(run): ungesehener Wunsch verschwunden")
+        }
         #expect(final.isOpen || closedRounds.contains(final.round), "Lauf \(run): Artikel verschwunden")
     }
 }

@@ -80,6 +80,9 @@ Lokal je Engine: stateSerialization
 - **Runden statt Ja/Nein:** Offen heißt, `checkedRound` und `deletedRound` liegen unter `round`. Abhaken setzt `checkedRound = round`, Löschen `deletedRound = round`, Zurückholen erhöht `round`.
 - **Nutzen:** Hakt ein Gerät nach einer Woche offline die alte Milch ab, bleibt die inzwischen neu eingetragene Milch offen. Ein einfaches Bool würde sie still verschwinden lassen.
 - **Löschen gegen Inhalt ändern:** Hat eine Seite gelöscht und die andere Menge, Notiz oder Name geändert, erhöht der Merge `round`. Der Artikel bleibt mit dem Hinweis „wurde gelöscht und gleichzeitig geändert“. Gegen bloßes Abhaken gewinnt die Löschung.
+- **Unabhängig zurückgeholt:** Haben beide Seiten `round` erhöht, tragen verschiedene Wünsche dieselbe Nummer. Ist eine Seite noch offen und wäre das Ergebnis geschlossen, erhöht der Merge `round` um 1. Der Haken des einen schließt so nicht den ungesehenen Wunsch des anderen.
+- **Abhaken gegen Menge ändern:** Hakt eine Seite ab, während die andere die Menge ändert, bleibt der Artikel abgehakt, mit Hinweis auf die andere Menge.
+- **Unmögliche Serverwerte:** Zähler außerhalb 0 bis 1.000.000.000, Haken oder Löschung über `round` und unmögliche Mengen gelten als „auf dem Server unverändert“. `base_*` behält die rohen Werte, damit die Korrektur gesendet wird. An der Obergrenze lässt sich ein Artikel nicht mehr zurückholen, dann entsteht ein neuer.
 - **Ablauf:** `serverRecordChanged` liefert Server-, Client- und Ausgangsversion, neu gespeichert wird auf dem Server-Record [B]. Dieselbe Merge-Funktion verarbeitet auch normal empfangene Änderungen.
 - **Ältere Stände:** Ein empfangener Record, der älter als `base_*` ist, wird ignoriert (Vergleich über `modificationDate`).
 
