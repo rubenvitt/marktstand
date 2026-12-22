@@ -49,17 +49,20 @@ public final class Artwork: Equatable, Sendable {
         return artwork
     }
 
-    private static let seeds: [String: Artwork] = {
-        let urls = Bundle.module.urls(forResourcesWithExtension: "svg", subdirectory: "Icons") ?? []
-        return urls.reduce(into: [:]) { seeds, url in
-            guard let text = try? String(contentsOf: url, encoding: .utf8), let icon = try? VectorIcon(svg: text)
-            else { return assertionFailure("Mitgeliefertes Bild ungültig: \(url.lastPathComponent)") }
-            seeds[url.deletingPathExtension().lastPathComponent] = Artwork(icon)
-        }
-    }()
+    nonisolated(unsafe) private static let seedCache = NSCache<NSString, Artwork>()
 
-    /// Mitgeliefertes Bild nach Dateiname ohne Endung, etwa „milch“.
-    public static func seed(_ name: String) -> Artwork? { seeds[name] }
+    /// Mitgeliefertes Bild nach Katalog-ID, etwa „milch“. Erst bei Bedarf gelesen: Alle 800 zusammen bremsen den Start.
+    public static func seed(_ name: String) -> Artwork? {
+        if let cached = seedCache.object(forKey: name as NSString) { return cached }
+        guard let url = Bundle.module.url(forResource: name, withExtension: "svg", subdirectory: "Icons") else { return nil }
+        guard let text = try? String(contentsOf: url, encoding: .utf8), let icon = try? VectorIcon(svg: text) else {
+            assertionFailure("Mitgeliefertes Bild ungültig: \(name)")
+            return nil
+        }
+        let artwork = Artwork(icon)
+        seedCache.setObject(artwork, forKey: name as NSString)
+        return artwork
+    }
 
     /// Papiertüte für alles ohne eigenes Bild.
     public static let placeholder: Artwork = {
