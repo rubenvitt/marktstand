@@ -44,11 +44,28 @@ private func isClose(_ a: IconPoint, _ b: IconPoint, _ tolerance: Double = 0.001
     hypot(a.x - b.x, a.y - b.y) < tolerance
 }
 
+private func seedFiles() throws -> [URL] {
+    let directory = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../../docs/icons-seed")
+    return try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+        .filter { $0.pathExtension == "svg" }
+        .sorted { $0.path < $1.path }
+}
+
+/// Alle Punkte samt Kontrollpunkten.
+private func allPoints(_ icon: VectorIcon) -> [IconPoint] {
+    icon.shapes.flatMap(\.commands).flatMap { command -> [IconPoint] in
+        switch command {
+        case .move(let end), .line(let end): [end]
+        case .quad(let end, let control): [end, control]
+        case .cubic(let end, let control1, let control2): [end, control1, control2]
+        case .close: []
+        }
+    }
+}
+
 struct VectorIconTests {
     @Test func allSeedIconsPass() throws {
-        let directory = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../../docs/icons-seed")
-        let files = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
-            .filter { $0.pathExtension == "svg" }
+        let files = try seedFiles()
         #expect(files.count >= 27)
         for file in files {
             #expect(throws: Never.self, "\(file.lastPathComponent)") {
@@ -217,22 +234,88 @@ struct VectorIconTests {
         #expect(throws: SVGRejection.self) { try VectorIcon(svg: path("M1 1" + String(repeating: "h1", count: 256))) }
     }
 
-    /// Zufällig beschädigte Bilder dürfen scheitern, aber nie abstürzen oder unmögliche Punkte liefern.
-    @Test func damagedIconsNeverCrash() {
-        let source = Array(svg(##"<g transform="translate(-2 5) scale(.97)"><path d="M1 2A3 4 0 0 1 9 9C1 2 3 4 5 6Z" fill="#E8432E"/></g>"##).utf8)
-        let noise = Array("0123456789.-+eE,MAZzaQt<>\"/ ()#".utf8)
+    /// Diese Werte ergaben 0/0 und ließen die Umwandlung in eine Ganzzahl abstürzen.
+    @Test(arguments: [
+        "A1e-300 1e-300 0 0 1 9 9", "A1e-300 5 0 1 0 9 9", "A5 1e-200 30 0 1 1 9", "A5 5 0 0 1 1 1.0000000001",
+        "A1e-300 1e-300 0 0 1 1 1e-300", "A1000 1e-6 45 1 1 -1000 1000", "A1e-5 1000 1 1 0 999 -999",
+    ])
+    func extremeArcsNeverTrap(arc: String) {
+        for start in ["M1 1", "M0 0", "M1e-300 0"] {
+            guard let icon = try? VectorIcon(svg: path(start + arc)) else { continue }
+            #expect(allPoints(icon).allSatisfy { abs($0.x) <= 1_000 && abs($0.y) <= 1_000 })
+        }
+    }
+
+    /// Der XML-Parser rät die Kodierung aus den Bytes, die Prüfung davor muss dieselben Bytes sehen.
+    @Test func rejectsConfusingEncodings() {
+        let good = path("M0 0L1 1")
+        let doctype = "<!DOCTYPE svg [<!ENTITY x \"y\">]>" + good
+        let wide = String(decoding: doctype.utf8.flatMap { [$0, 0] }, as: UTF8.self)
+        for text in [
+            wide, "\u{FEFF}" + good, good + "\u{0}", "\u{1}" + good, good + "\u{7F}", good + "\u{85}",
+            "<!\u{301}DOCTYPE svg>" + good, good.replacing("><path", with: "><!\u{301}-- --><path"),
+            good.replacing("><path", with: ">&\u{301}amp;<path"), "x" + good, "\u{A0}" + good,
+        ] {
+            #expect(throws: SVGRejection.self) { try VectorIcon(svg: text) }
+        }
+        #expect(throws: Never.self) { try VectorIcon(svg: "\r\n\t " + good + "\n") }
+    }
+
+    @Test func limitsTransformsAndAttributes() throws {
+        #expect(try commands(path("M1 2L3 4", #"transform=" translate(1) , scale( 2 , 3 ) translate(1 1)""#))[0] == .move(p(5, 9)))
+        #expect(throws: Never.self) { try VectorIcon(svg: path("M1 1L2 2", "transform=\"" + String(repeating: "scale(1)", count: 8) + "\"")) }
+        let spaces = String(repeating: " ", count: 7_000)
+        for transform in [String(repeating: "scale(1)", count: 9), "translate(1)" + spaces + "x", spaces, "t ranslate(1)", "translate(1),", "(1)"] {
+            let text = path("M1 1L2 2", "transform=\"\(transform)\"")
+            #expect(throws: SVGRejection.self) { try VectorIcon(svg: text) }
+            #expect(fastest(text) < .milliseconds(50))
+        }
+        #expect(throws: SVGRejection.self) { try VectorIcon(svg: path("M1 1L2 2", "opacity=\"0." + String(repeating: "5", count: 300) + "\"")) }
+    }
+
+    /// Verändert die Startbilder und füttert Zufallsbytes: nie Absturz, nie unmögliche Punkte, nie langsam.
+    @Test func fuzzedInputIsSafeAndFast() throws {
+        let seeds = try seedFiles().map { Array(try String(contentsOf: $0, encoding: .utf8).utf8) }
+        let tokens = [
+            "1e-300", "-1e300", "1e999", "0", "-", ".", "nan", "A", "a1e-9 5 0 01", "Z", "m", "S", "t", "\"", "<", ">", "/>", "<g>", "</g>",
+            "<!", "&", "\0", " ", ",", "scale(1e-300)", "rotate(1e3)", "matrix(0 0 0 0 0 0)", "\u{301}",
+        ].map { Array($0.utf8) }
         var state: UInt64 = 7
         func next(_ bound: Int) -> Int {
             state = state &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
             return Int(state >> 33) % bound
         }
-        for _ in 0..<5_000 {
-            var bytes = source
-            for _ in 0...next(3) { bytes[60 + next(bytes.count - 60)] = noise[next(noise.count)] }
-            guard let icon = try? VectorIcon(svg: String(decoding: bytes, as: UTF8.self)) else { continue }
-            for point in icon.shapes.flatMap({ samples($0.commands) }) {
-                #expect(abs(point.x) <= 1_001 && abs(point.y) <= 1_001)
+        var accepted = 0
+        for run in 0..<6_000 {
+            var bytes: [UInt8]
+            if run % 10 == 0 {
+                bytes = (0..<next(400)).map { _ in UInt8(next(256)) }
+                if run % 20 == 0 { bytes = Array("<svg viewBox=\"0 0 96 96\">".utf8) + bytes }
+            } else {
+                bytes = seeds[next(seeds.count)]
+                for _ in 0...next(4) {
+                    let i = next(bytes.count)
+                    switch next(4) {
+                    case 0: bytes[i] = UInt8(next(256))
+                    case 1: bytes.removeSubrange(i..<min(bytes.count, i + 1 + next(5)))
+                    case 2: bytes.insert(contentsOf: tokens[next(tokens.count)], at: i)
+                    default: bytes.replaceSubrange(i..<min(bytes.count, i + 1), with: tokens[next(tokens.count)])
+                    }
+                }
             }
+            let text = String(decoding: bytes, as: UTF8.self)
+            var icon: VectorIcon?
+            let elapsed = ContinuousClock().measure { icon = try? VectorIcon(svg: text) }
+            // Andere Tests laufen gleichzeitig: Einen Ausreißer erst nach Wiederholung werten.
+            if elapsed >= .milliseconds(50) { #expect(fastest(text) < .milliseconds(50), "Lauf \(run)") }
+            guard let icon else { continue }
+            accepted += 1
+            #expect(allPoints(icon).allSatisfy { abs($0.x) <= 1_000 && abs($0.y) <= 1_000 }, "Lauf \(run)")
         }
+        #expect(accepted > 100, "Der Test muss auch gültige Varianten erreichen")
     }
+}
+
+private func fastest(_ text: String) -> Duration {
+    (0..<3).map { _ in ContinuousClock().measure { _ = try? VectorIcon(svg: text) } }.min()!
 }
