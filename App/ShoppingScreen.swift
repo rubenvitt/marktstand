@@ -148,8 +148,11 @@ struct ShoppingScreen: View {
         guard let tap, let frame = frames.rows[tap.id], frames.viewport > frame.height else { return }
         let isDone = sections.first { $0.department == tap.department }?.isDone == true && !expanded.contains(tap.department)
         let anchor = UnitPoint(x: 0, y: min(max(frame.minY / (frames.viewport - frame.height), 0), 1))
-        withAnimation(Motion.layout(reduceMotion: reduceMotion)) {
-            if isDone { proxy.scrollTo(tap.department, anchor: anchor) } else { proxy.scrollTo(tap.id, anchor: anchor) }
+        // Erst im nächsten Durchlauf: `scrollTo` rechnet sonst noch mit der alten Anordnung.
+        DispatchQueue.main.async {
+            withAnimation(Motion.layout(reduceMotion: reduceMotion)) {
+                if isDone { proxy.scrollTo(tap.department, anchor: anchor) } else { proxy.scrollTo(tap.id, anchor: anchor) }
+            }
         }
     }
 }

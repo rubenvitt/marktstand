@@ -6,7 +6,7 @@ import SwiftUI
 
 /// Ungestalteter Testbildschirm für den Durchstich, siehe docs/durchstich.md. Erreichbar über Listen → Einstellungen.
 struct SyncTestView: View {
-    @Bindable var model: AppModel
+    let model: AppModel
     @State private var lists: [ShoppingList] = []
     @State private var newName = ""
 
@@ -52,8 +52,7 @@ struct SyncTestView: View {
                 for try await lists in model.store.lists() { self.lists = lists }
             } catch { model.message = "Listen nicht lesbar." }
         }
-        .alert("Hinweis", isPresented: Binding { model.message != nil } set: { if !$0 { model.message = nil } }) {
-        } message: { Text(model.message ?? "") }
+        .messageAlert(model)
     }
 }
 

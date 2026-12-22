@@ -146,6 +146,14 @@ final class AcceptanceTests: XCTestCase {
         sleep(2)
         attachScreenshot("anker")
         XCTAssertEqual(item("Butter", in: "shopping-item").frame.minY, before, accuracy: 3)
+
+        // Klappt eine Abteilung zu, steht ihr Streifen dort, wo der Finger war.
+        for name in ["Hähnchenkeulen", "Salami"] where item(name, in: "shopping-item").isHittable {
+            item(name, in: "shopping-item").tap()
+        }
+        sleep(2)
+        XCTAssertTrue(app.buttons["Fleisch & Fisch, fertig"].exists)
+        attachScreenshot("zugeklappt")
     }
 
     /// Tippen und Suche, gemessen über die Signposts der App. Aussagekräftig nur auf einem Gerät.

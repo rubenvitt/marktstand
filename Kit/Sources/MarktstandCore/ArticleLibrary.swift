@@ -105,8 +105,12 @@ public struct ArticleLibrary: Sendable {
 
     public func request(for name: String, quantity: Quantity? = nil, note: String = "") -> ArticleRequest {
         let name = canonicalName(for: name)
+        let unit = catalogIndex.item(named: name)?.unit
+        var quantity = quantity
+        // „10 Eier“ sind 10 Stück, bei „2 Milch“ bleibt offen, ob Liter oder Flaschen gemeint sind.
+        if unit == "Stück", quantity?.unit == nil { quantity?.unit = unit }
         return ArticleRequest(
-            name: name, typed: quantity, unit: catalogIndex.item(named: name)?.unit,
+            name: name, typed: quantity, unit: unit,
             last: usage[articleKey(for: name)]?.quantity, note: note)
     }
 

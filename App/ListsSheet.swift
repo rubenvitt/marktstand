@@ -6,7 +6,7 @@ import SwiftUI
 
 /// Listen anlegen, wechseln, umbenennen, löschen oder verlassen.
 struct ListsSheet: View {
-    @Bindable var model: AppModel
+    let model: AppModel
     let lists: [ShoppingList]
     let currentID: String
     let select: (String) -> Void
@@ -83,6 +83,7 @@ struct ListsSheet: View {
                 : list.scope == .shared ? "Die anderen behalten die Liste."
                 : list.isShared ? "Die Liste verschwindet bei allen Beteiligten." : "Das lässt sich nicht rückgängig machen.")
         }
+        .messageAlert(model, isCovered: showsSettings)
         .sheet(isPresented: $showsSettings) { SettingsEntry(model: model) }
     }
 
@@ -150,6 +151,10 @@ struct ListsSheet: View {
 /// Einstieg für die Einstellungen, der Inhalt entsteht unter App/Settings.
 private struct SettingsEntry: View {
     let model: AppModel
+    #if DEBUG
+    @State private var showsSyncTest = false
+    @State private var showsGallery = false
+    #endif
 
     var body: some View {
         NavigationStack {
@@ -157,13 +162,17 @@ private struct SettingsEntry: View {
                 Section { Text("Hier gibt es noch nichts einzustellen.") }
                 #if DEBUG
                 Section("Nur in Testversionen") {
-                    NavigationLink("Abgleich testen") { SyncTestView(model: model) }
-                    NavigationLink("Galerie") { GalleryView() }
+                    Button("Abgleich testen") { showsSyncTest = true }
+                    Button("Galerie") { showsGallery = true }
                 }
                 #endif
             }
             .navigationTitle("Einstellungen")
             .navigationBarTitleDisplayMode(.inline)
         }
+        #if DEBUG
+        .sheet(isPresented: $showsSyncTest) { SyncTestView(model: model) }
+        .sheet(isPresented: $showsGallery) { GalleryView() }
+        #endif
     }
 }

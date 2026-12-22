@@ -179,7 +179,7 @@ private struct LeadSuggestion: View {
 
     private var button: some View {
         let layout = dynamicTypeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 16))
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 12))
         return layout {
             HStack(spacing: 10) {
                 Image(systemName: "plus").fontWeight(.medium)
@@ -187,10 +187,12 @@ private struct LeadSuggestion: View {
             }
             .typeRole(.currentDetail, scale: 0.9, weight: .semibold)
             .foregroundStyle(AdaptiveColor.onControl)
+            .fixedSize()
             .padding(.horizontal, 20)
+            .padding(.vertical, 8)
             .frame(minHeight: 56)
             .background(AdaptiveColor.control, in: .capsule)
-            if let result = suggestion.result { Text(result).typeRole(.quantity).lineLimit(1) }
+            if let result = suggestion.result { Text(result).typeRole(.quantity).lineLimit(2) }
         }
     }
 }

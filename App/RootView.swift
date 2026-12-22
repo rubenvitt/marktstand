@@ -19,8 +19,7 @@ struct RootView: View {
             #endif
         }
         .task { await observeLists() }
-        .alert("Hinweis", isPresented: Binding { model.message != nil } set: { if !$0 { model.message = nil } }) {
-        } message: { Text(model.message ?? "") }
+        .messageAlert(model, isCovered: showsLists)
     }
 
     @ViewBuilder private var content: some View {
@@ -51,5 +50,14 @@ struct RootView: View {
             model.store.addLog("Listen nicht lesbar", error: error)
             model.message = "Deine Listen lassen sich gerade nicht lesen. Starte die App neu."
         }
+    }
+}
+
+extension View {
+    /// Meldungen des Modells. Liegt ein Blatt darüber (`isCovered`), muss es sie selbst zeigen.
+    func messageAlert(_ model: AppModel, isCovered: Bool = false) -> some View {
+        alert(
+            "Hinweis", isPresented: Binding { model.message != nil && !isCovered } set: { if !$0, !isCovered { model.message = nil } }
+        ) {} message: { Text(model.message ?? "") }
     }
 }

@@ -138,6 +138,7 @@ private struct ItemForm: View {
                 ItemImage(.named(library.artworkID(for: name)), size: 84)
                 TextField("Name", text: $name, axis: .vertical)
                     .typeRole(.name)
+                    .frame(minHeight: 44)
                     .submitLabel(.done)
                     .accessibilityIdentifier("edit-name")
                 GlassIconButton("Fertig", systemImage: "checkmark") { dismiss() }
@@ -151,7 +152,7 @@ private struct ItemForm: View {
             }
             .padding(.horizontal, Metrics.margin)
 
-            TextField("Notiz, etwa „laktosefrei“", text: $note, prompt: Text("Notiz, etwa „laktosefrei“").foregroundStyle(department.ink.opacity(0.7)), axis: .vertical)
+            TextField("Notiz, etwa „laktosefrei“", text: $note, prompt: Text("Notiz, etwa „laktosefrei“").foregroundStyle(department.ink.opacity(0.8)), axis: .vertical)
                 .typeRole(.quantity)
                 .editorField()
                 .accessibilityIdentifier("edit-note")
@@ -190,8 +191,8 @@ private struct ItemForm: View {
     @ViewBuilder private var quantityFields: some View {
         HStack(spacing: 4) {
             stepButton("Weniger", systemImage: "minus", by: -1)
-            TextField("Menge", text: $amount, prompt: Text("Menge").foregroundStyle(department.ink.opacity(0.7)))
-                .typeRole(.name)
+            TextField("Menge", text: $amount, prompt: Text("Menge").foregroundStyle(department.ink.opacity(0.8)))
+                .typeRole(.currentDetail, weight: .semibold)
                 .keyboardType(.decimalPad)
                 .multilineTextAlignment(.center)
                 .frame(minWidth: 76)
@@ -293,6 +294,7 @@ private struct EditorField: ViewModifier {
     func body(content: Content) -> some View {
         content
             .padding(.horizontal, 16)
+            .padding(.vertical, 8)
             .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
             .background(department.ink.opacity(0.12), in: .rect(cornerRadius: 18))
             .contentShape(.rect)
