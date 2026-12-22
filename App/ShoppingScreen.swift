@@ -26,6 +26,8 @@ struct ShoppingScreen: View {
     private final class RowFrames {
         var rows: [String: CGRect] = [:]
         var viewport: CGFloat = 0
+        /// Wartet auf das Layout nach `settle`.
+        var scroll: (() -> Void)?
     }
 
     init(
@@ -68,6 +70,11 @@ struct ShoppingScreen: View {
                         band(section, index: index, isLast: index == sections.count - 1, current: current)
                     }
                 }
+                // Meldet sich erst, wenn die neue Anordnung steht. Vorher rechnet `scrollTo` noch mit der alten.
+                .onGeometryChange(for: Set<String>.self) { [settled] _ in settled } action: { _ in
+                    frames.scroll?()
+                    frames.scroll = nil
+                }
             }
             .coordinateSpace(.named("shopping"))
             .scrollEdgeEffectHidden()
@@ -99,7 +106,7 @@ struct ShoppingScreen: View {
         if !isDone || expanded.contains(section.department) {
             DepartmentBand(section.department, edge: edge, title: isDone ? nil : section.department.title, isLast: isLast) {
                 if let entry = section.entries.first(where: { $0.id == current }) {
-                    tracked(entry) {
+                    tracked(currentID(entry.id)) {
                         CurrentItem(entry.content(entry.isOpen ? .open : .inCart, prices: model.visiblePrices), isDense: trip.isDense) { toggle(entry, in: section, isCurrent: true) }
                             .accessibilityIdentifier("current")
                     }
@@ -108,7 +115,7 @@ struct ShoppingScreen: View {
                 ItemGrid {
                     ForEach(section.entries.filter { $0.id != current }) { entry in
                         let content = entry.content(entry.isOpen ? .open : .inCart, prices: model.visiblePrices)
-                        tracked(entry) {
+                        tracked(entry.id) {
                             if trip.isDense {
                                 DenseItem(content) { toggle(entry, in: section) }
                             } else {
@@ -122,10 +129,13 @@ struct ShoppingScreen: View {
         }
     }
 
-    private func tracked(_ entry: ListEntry, @ViewBuilder content: () -> some View) -> some View {
+    /// Eigene Kennung: Während der Bewegung gibt es denselben Artikel noch als kleine Kachel, `scrollTo` und `frames` träfen sonst mal die eine, mal die andere.
+    private func currentID(_ id: String) -> String { "current-\(id)" }
+
+    private func tracked(_ id: String, @ViewBuilder content: () -> some View) -> some View {
         content()
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("shopping")) } action: { frames.rows[entry.id] = $0 }
-            .id(entry.id)
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("shopping")) } action: { frames.rows[id] = $0 }
+            .id(id)
     }
 
     private func toggle(_ entry: ListEntry, in section: ListSection, isCurrent: Bool = false) {
@@ -148,7 +158,7 @@ struct ShoppingScreen: View {
             settledDepartment = tap?.department ?? settledDepartment
         }
         lastTap = nil
-        guard let tap, let frame = frames.rows[tap.id], let section = sections.first(where: { $0.department == tap.department })
+        guard let tap, let frame = frames.rows[tap.isCurrent ? currentID(tap.id) : tap.id], let section = sections.first(where: { $0.department == tap.department })
         else { return }
         // Was nach dem Umbau an der Stelle des Fingers stehen soll: die Reihe selbst, der Streifen einer fertigen
         // Abteilung oder nach dem Haken am großen Artikel der nächste große.
@@ -157,14 +167,16 @@ struct ShoppingScreen: View {
             guard !expanded.contains(tap.department) else { return }
             target = (tap.department, FinishedDepartmentStrip.minHeight)
         } else if tap.isCurrent, let next = section.entries.first(where: { !inCart.contains($0.id) }) {
-            target = (next.id, frame.height)
+            target = (currentID(next.id), frame.height)
         } else {
-            target = (tap.id, frame.height)
+            // Zurückgenommen kann die angetippte Reihe selbst die große sein.
+            let current = currentItem(
+                in: sections.map { ($0.department, $0.entries.map(\.id).filter { !inCart.contains($0) }) }, after: tap.department)
+            target = (tap.id == current ? currentID(tap.id) : tap.id, frame.height)
         }
         guard frames.viewport > target.height else { return }
         let anchor = UnitPoint(x: 0, y: min(max(frame.minY / (frames.viewport - target.height), 0), 1))
-        // Erst im nächsten Durchlauf: `scrollTo` rechnet sonst noch mit der alten Anordnung.
-        DispatchQueue.main.async {
+        frames.scroll = {
             withAnimation(Motion.layout(reduceMotion: reduceMotion)) { proxy.scrollTo(target.id, anchor: anchor) }
         }
     }
