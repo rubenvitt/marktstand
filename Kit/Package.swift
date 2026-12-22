@@ -20,7 +20,7 @@ let package = Package(
             name: "MarktstandStore",
             dependencies: ["MarktstandCore", .product(name: "GRDB", package: "GRDB.swift")]
         ),
-        .target(name: "MarktstandDesign", dependencies: ["MarktstandCore"]),
+        .target(name: "MarktstandDesign", dependencies: ["MarktstandCore"], resources: [.copy("Resources/Icons")]),
         .testTarget(name: "MarktstandCoreTests", dependencies: ["MarktstandCore"]),
         .testTarget(name: "MarktstandStoreTests", dependencies: ["MarktstandStore"]),
     ],
