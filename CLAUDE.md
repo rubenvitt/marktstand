@@ -6,7 +6,8 @@ Befehle: siehe README. Vor jedem Commit mindestens `make kit-test`, bei App-Änd
 - `Kit/Sources/MarktstandCore`: Fachlogik (Zerlegen, Suche, Katalog, Kategorien, SVG-Prüfung, Merge). Nur Foundation.
 - `Kit/Sources/MarktstandStore`: SQLite (GRDB) und `CKSyncEngine`. Regeln in `docs/sync.md`.
 - `Kit/Sources/MarktstandDesign`: SwiftUI-Bausteine nach `docs/design/design-system.md`.
-- `App`: Bildschirme und Plattform-Anbindung. Das `.xcodeproj` entsteht aus `project.yml`.
+- `Widgets`: Home- und Sperrbildschirm. Liest und hakt ab, migriert und gleicht nie ab. `Shared` gehört zu App und Widgets.
+- `App`: Bildschirme, Siri (`App/Intents`) und Plattform-Anbindung. Das `.xcodeproj` entsteht aus `project.yml`.
 
 ## Regeln
 - Code Englisch, Oberfläche und Kommentare Deutsch mit echten Umlauten.
