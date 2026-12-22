@@ -25,15 +25,19 @@ extension Quantity {
         return "\(number) \(amount == 1 ? unit : Self.plurals[unit] ?? unit)"
     }
 
+    /// Menge in einer anderen Einheit, `nil` wenn sich die Einheiten nicht umrechnen lassen.
+    func amount(in target: String?) -> Decimal? {
+        if unit == target { return amount }
+        // Eine bloße Anzahl zählt Stücke.
+        if [unit, target].allSatisfy({ $0 == nil || $0 == "Stück" }) { return amount }
+        guard let own = unit.flatMap({ Self.factors[$0] }), let other = target.flatMap({ Self.factors[$0] }), own.base == other.base
+        else { return nil }
+        return amount * own.amount / other.amount
+    }
+
     /// Summe in der eigenen Einheit, `nil` wenn sich die Einheiten nicht umrechnen lassen.
     public func adding(_ other: Quantity) -> Quantity? {
-        if unit == other.unit { return Quantity(amount + other.amount, unit) }
-        // Eine bloße Anzahl zählt Stücke.
-        if [unit, other.unit].allSatisfy({ $0 == nil || $0 == "Stück" }) { return Quantity(amount + other.amount, "Stück") }
-        guard let own = unit.flatMap({ Self.factors[$0] }), let others = other.unit.flatMap({ Self.factors[$0] }),
-              own.base == others.base
-        else { return nil }
-        return Quantity(amount + other.amount * others.amount / own.amount, unit)
+        other.amount(in: unit).map { Quantity(amount + $0, unit ?? other.unit) }
     }
 
     /// Was ein weiterer Tipp drauflegt, wenn schon `self` auf der Liste steht.

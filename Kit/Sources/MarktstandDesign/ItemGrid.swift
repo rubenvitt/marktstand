@@ -21,8 +21,10 @@ public struct ItemGrid: Layout {
         in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()
     ) {
         for (subview, frame) in zip(subviews, frames(in: bounds.width, subviews)) {
+            let isOnTop = subview[HasImageOnTop.self]
             subview.place(
-                at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.maxY), anchor: .bottomLeading,
+                at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + (isOnTop ? frame.minY : frame.maxY)),
+                anchor: isOnTop ? .topLeading : .bottomLeading,
                 proposal: ProposedViewSize(width: frame.width, height: nil))
         }
     }
@@ -68,6 +70,11 @@ public struct ItemGrid: Layout {
 }
 
 private struct SpansGridRow: LayoutValueKey {
+    static let defaultValue = false
+}
+
+/// Steht das Bild über dem Text, hält oben die Standlinie, auch wenn der Nachbar eine Zeile mehr hat.
+struct HasImageOnTop: LayoutValueKey {
     static let defaultValue = false
 }
 

@@ -14,6 +14,12 @@ final class AppModel {
     var message: String?
     /// Katalog samt eigenen Artikeln, Korrekturen und Käufen. `nil` nur in den ersten Millisekunden.
     private(set) var library: ArticleLibrary?
+    /// Nach `articleKey`, auch wenn die Anzeige ausgeschaltet ist.
+    private(set) var prices: [String: Price] = [:]
+    var showsPrices: Bool { didSet { UserDefaults.standard.set(showsPrices, forKey: Self.showsPricesKey) } }
+    nonisolated static let showsPricesKey = "showsPrices"
+    /// Für alles, was Preise zeigt.
+    var visiblePrices: [String: Price] { showsPrices ? prices : [:] }
     /// Erklärt in einem Satz, warum gerade nichts abgeglichen wird.
     private(set) var cloudNotice: String?
 
@@ -23,6 +29,7 @@ final class AppModel {
         #else
         store = try ListStore.open(appGroup: "group.dev.rubeen.marktstand")
         #endif
+        showsPrices = UserDefaults.standard.object(forKey: Self.showsPricesKey) as? Bool ?? true
         #if targetEnvironment(simulator)
         // shortcut: Unsignierte Builds stürzen bei `CKContainer` ab. Für iCloud im Simulator einen signierten Build unterscheiden.
         cloud = nil
@@ -37,6 +44,7 @@ final class AppModel {
             store: store, coordinator: cloud?.coordinator,
             corrections: { (try? store.corrections()) ?? [:] }, icon: { Artwork.seedTexts[$0] })
         Task { await observeArticles() }
+        Task { await observePrices() }
         checkAccount()
     }
 
@@ -60,6 +68,12 @@ final class AppModel {
             store.addLog("Artikelwissen nicht lesbar", error: error)
             library = library ?? base
         }
+    }
+
+    private func observePrices() async {
+        do {
+            for try await new in store.prices() { prices = new }
+        } catch { store.addLog("Preise nicht lesbar", error: error) }
     }
 
     func checkAccount() {

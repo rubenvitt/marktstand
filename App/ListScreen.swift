@@ -162,7 +162,8 @@ struct ListScreen: View {
     }
 
     private func header(_ detail: String) -> some View {
-        ScreenHeader(list.state.name, detail: detail) {
+        let sum = PriceSum(sections.flatMap(\.entries), model.visiblePrices)
+        return ScreenHeader(list.state.name, detail: detail, sum: sum.text.map { sum.isComplete ? "zusammen \($0)" : $0 }) {
             if list.status == .active {
                 GlassIconButton("Liste teilen", systemImage: "person.2", action: openSharing).disabled(isPreparingShare)
             }
@@ -174,14 +175,16 @@ struct ListScreen: View {
 
     private var bands: some View {
         ForEach(Array(sections.enumerated()), id: \.element.id) { index, section in
+            // In groß steht der Preis am Artikel.
+            let sum = arrangement.isDense ? PriceSum(section.entries, model.visiblePrices).text : nil
             DepartmentBand(
-                section.department, edge: .at(index), title: index == 0 ? nil : section.department.title,
+                section.department, edge: .at(index), title: index == 0 ? nil : section.department.title, sum: sum,
                 isLast: index == sections.count - 1
             ) {
                 if index == 0 {
                     header(countText(openCount))
                     notices
-                    DepartmentLabel(section.department.title).padding(.top, arrangement.isDense ? 8 : 16)
+                    DepartmentLabel(section.department.title, sum: sum).padding(.top, arrangement.isDense ? 8 : 16)
                 }
                 ItemGrid {
                     ForEach(Array(section.entries.enumerated()), id: \.element.id) { position, entry in
@@ -202,9 +205,9 @@ struct ListScreen: View {
     @ViewBuilder private func tile(_ entry: ListEntry, spansRow: Bool) -> some View {
         Group {
             if arrangement.isDense {
-                DenseItem(entry.content()) { edit(entry) }
+                DenseItem(entry.content(prices: model.visiblePrices)) { edit(entry) }
             } else {
-                LargeItem(entry.content(), spansRow: spansRow) { edit(entry) }
+                LargeItem(entry.content(prices: model.visiblePrices), spansRow: spansRow) { edit(entry) }
             }
         }
         .accessibilityIdentifier("item")

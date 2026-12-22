@@ -115,6 +115,7 @@ public final class ListStore: Sendable {
         }
         registerArticleMigration(&migrator)
         registerSmartMigration(&migrator)
+        registerPriceMigration(&migrator)
         return migrator
     }()
 

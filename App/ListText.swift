@@ -12,9 +12,11 @@ extension ShoppingList {
 }
 
 extension ListEntry {
-    func content(_ state: ItemContent.State = .listed) -> ItemContent {
-        ItemContent(
-            id: id, name: name, quantity: detail, artwork: .of(artwork), state: state)
+    func content(_ state: ItemContent.State = .listed, prices: [String: Price]) -> ItemContent {
+        let cost = isOpen ? cost(prices) : nil
+        return ItemContent(
+            id: id, name: name, quantity: detail, price: cost.map(priceText), priceAge: cost.flatMap { _ in prices[articleKey(for: name)]?.age() },
+            artwork: .of(artwork), state: state)
     }
 }
 

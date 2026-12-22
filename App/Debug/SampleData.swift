@@ -4,15 +4,19 @@ import MarktstandCore
 import MarktstandStore
 
 /// Eigene Datenbank und erfundene Einkäufe für UI-Tests und Bildschirmfotos.
-/// `-testStore <Name>` öffnet sie, `-resetStore YES` leert sie vorher, `-sample gross|dicht|leer|doppelt` füllt sie.
+/// `-testStore <Name>` öffnet sie, `-resetStore YES` leert sie vorher, `-sample gross|dicht|leer|doppelt` füllt sie, `-samplePrices YES` ergänzt Preise.
 enum SampleData {
     static func openTestStore() throws -> ListStore? {
         let defaults = UserDefaults.standard
         guard let name = defaults.string(forKey: "testStore") else { return nil }
         let directory = URL.applicationSupportDirectory.appending(path: "Test-\(name)")
-        if defaults.bool(forKey: "resetStore") { try? FileManager.default.removeItem(at: directory) }
+        if defaults.bool(forKey: "resetStore") {
+            try? FileManager.default.removeItem(at: directory)
+            defaults.removeObject(forKey: AppModel.showsPricesKey)
+        }
         let store = try ListStore(directory: directory)
         if let sample = defaults.string(forKey: "sample") { try fill(store, sample) }
+        if defaults.bool(forKey: "samplePrices") { try fillPrices(store) }
         return store
     }
 
@@ -22,6 +26,21 @@ enum SampleData {
         500 g Spaghetti, 2 Flaschen Passierte Tomaten, 1 Tube Tomatenmark, 1 kg Basmatireis, 500 g Kaffee, 750 ml Olivenöl, \
         6 Flaschen Mineralwasser, 1 l Orangensaft, 8 Rollen Toilettenpapier, 1 Shampoo
         """
+
+    /// Erfunden. Tomaten sind alt, Zahnpasta passt nicht zur Einheit, manches fehlt.
+    private static func fillPrices(_ store: ListStore) throws {
+        let samples: [(String, Int, Decimal, String?, days: Double)] = [
+            ("Tomaten", 199, 500, "g", 95), ("Bananen", 30, 1, "Stück", 3), ("Vollkornbrot", 249, 1, "Stück", 3),
+            ("Milch", 119, 1, "l", 3), ("Eier", 229, 10, "Stück", 3), ("Zahnpasta", 145, 75, "ml", 3),
+            ("Äpfel", 279, 1, "kg", 3), ("Möhren", 129, 1, "kg", 3), ("Brötchen", 29, 1, "Stück", 3),
+            ("Salami", 279, 100, "g", 3), ("Hähnchenkeulen", 549, 4, "Stück", 70), ("Butter", 199, 250, "g", 3),
+            ("Gouda", 349, 400, "g", 3), ("Spaghetti", 99, 500, "g", 3), ("Kaffee", 699, 500, "g", 3),
+        ]
+        for (name, cents, amount, unit, days) in samples {
+            let price = Price(cents: cents, pack: Quantity(amount, unit), date: .now.addingTimeInterval(-days * 86_400))
+            try store.setPrice(price, for: name)
+        }
+    }
 
     private static func fill(_ store: ListStore, _ sample: String) throws {
         let library = ArticleLibrary(catalog: try Catalog.bundled().items)

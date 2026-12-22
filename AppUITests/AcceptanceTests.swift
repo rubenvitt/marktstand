@@ -110,6 +110,96 @@ final class AcceptanceTests: XCTestCase {
         waitForCount(6, "item")
     }
 
+    private func text(containing part: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", part)).firstMatch
+    }
+
+    private func waitForValue(_ value: String, of element: XCUIElement) {
+        wait(for: [expectation(for: NSPredicate(format: "value == %@", value), evaluatedWith: element)], timeout: 5)
+    }
+
+    /// Zwischen Zahl und „€“ steht ein geschütztes Leerzeichen.
+    func testPriceIsRememberedAndCanBeHidden() {
+        launch(reset: true, sample: "gross")
+        XCTAssertTrue(item("Milch").waitForExistence(timeout: 10))
+        XCTAssertFalse(text(containing: "€").exists)
+
+        // 2 l bei 1,19 € je Liter.
+        item("Milch").tap()
+        XCTAssertTrue(app.textFields["edit-price"].waitForExistence(timeout: 5))
+        app.textFields["edit-price"].tap()
+        app.textFields["edit-price"].typeText("1,19")
+        XCTAssertTrue(text(containing: "2 Packungen, ca.\u{A0}2,38\u{A0}€").waitForExistence(timeout: 5))
+        attachScreenshot("preis-eintragen")
+        app.buttons["Fertig"].tap()
+        waitForValue("2 l, etwa\u{A0}2,38\u{A0}€", of: item("Milch"))
+
+        // 500 g Tomaten in Packungen zu 200 g sind drei.
+        item("Tomaten").tap()
+        XCTAssertTrue(app.textFields["edit-price"].waitForExistence(timeout: 5))
+        app.textFields["edit-price"].tap()
+        app.textFields["edit-price"].typeText("1")
+        // Die vorgeschlagene Packung ist ausgewählt und wird ersetzt.
+        app.textFields["edit-pack"].tap()
+        app.textFields["edit-pack"].typeText("200")
+        attachScreenshot("packung")
+        app.buttons["Fertig"].tap()
+        waitForValue("500 g, etwa\u{A0}3,00\u{A0}€", of: item("Tomaten"))
+        XCTAssertTrue(text(containing: "etwa\u{A0}5,38\u{A0}€ für\u{A0}2\u{A0}von\u{A0}6").exists)
+
+        app.terminate()
+        launch(reset: false)
+        XCTAssertTrue(text(containing: "etwa\u{A0}5,38\u{A0}€ für\u{A0}2\u{A0}von\u{A0}6").waitForExistence(timeout: 10))
+        app.buttons["Einkaufen"].tap()
+        XCTAssertTrue(text(containing: "noch etwa\u{A0}5,38\u{A0}€ für\u{A0}2\u{A0}von\u{A0}6").waitForExistence(timeout: 5))
+        item("Milch", in: "shopping-item").tap()
+        XCTAssertTrue(text(containing: "noch etwa\u{A0}3,00\u{A0}€ für\u{A0}1\u{A0}von\u{A0}5").waitForExistence(timeout: 5))
+        item("Milch", in: "shopping-item").tap()
+        app.buttons["Einkauf beenden"].firstMatch.tap()
+
+        setPricesShown(false)
+        XCTAssertTrue(item("Milch").waitForExistence(timeout: 5))
+        waitForValue("2 l", of: item("Milch"))
+        XCTAssertFalse(text(containing: "€").exists)
+        item("Milch").tap()
+        XCTAssertTrue(app.textFields["edit-amount"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.textFields["edit-price"].exists)
+        app.buttons["Fertig"].tap()
+
+        // Die Daten bleiben, bis jemand sie löscht.
+        setPricesShown(true)
+        waitForValue("2 l, etwa\u{A0}2,38\u{A0}€", of: item("Milch"))
+        openSettings()
+        app.buttons["Alle Preise löschen"].tap()
+        app.buttons["Löschen"].firstMatch.tap()
+        closeSettings()
+        waitForValue("2 l", of: item("Milch"))
+    }
+
+    private func openSettings() {
+        app.buttons["Wocheneinkauf"].firstMatch.tap()
+        app.buttons["Einstellungen"].tap()
+        XCTAssertTrue(app.switches["Preise anzeigen"].waitForExistence(timeout: 5))
+    }
+
+    private func closeSettings() {
+        let settings = app.navigationBars["Einstellungen"]
+        settings.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)))
+        XCTAssertTrue(settings.waitForNonExistence(timeout: 5))
+        app.buttons["Schließen"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Listen"].waitForNonExistence(timeout: 5))
+    }
+
+    private func setPricesShown(_ shown: Bool) {
+        openSettings()
+        let toggle = app.switches["Preise anzeigen"]
+        toggle.switches.firstMatch.tap()
+        waitForValue(shown ? "1" : "0", of: toggle)
+        attachScreenshot("einstellungen-preise-\(shown ? "an" : "aus")")
+        closeSettings()
+    }
+
     func testCorrectedDepartmentIsRemembered() {
         launch(reset: true)
         XCTAssertTrue(field.waitForExistence(timeout: 10))

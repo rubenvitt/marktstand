@@ -160,6 +160,7 @@ private struct SettingsEntry: View {
         NavigationStack {
             List {
                 NavigationLink("Bilder und Abteilungen") { SmartSettingsView(store: model.store, queue: model.smart) }
+                PriceSettings(model: model)
                 #if DEBUG
                 Section("Nur in Testversionen") {
                     Button("Abgleich testen") { showsSyncTest = true }
