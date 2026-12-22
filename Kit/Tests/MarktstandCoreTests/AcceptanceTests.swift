@@ -24,7 +24,7 @@ struct AcceptanceTests {
         #expect(wrong.count <= 4)
     }
 
-    @Test(arguments: ["testliste-einkauf", "testliste-unabhaengig"])
+    @Test(arguments: ["testliste-einkauf", "testliste-unabhaengig", "testliste-versiegelt"])
     func sortsTypicalPurchasesOffline(list: String) throws {
         let lines = try JSONDecoder().decode([Line].self, from: Data(contentsOf: Self.root.appending(path: "docs/\(list).json")))
         let catalog = try JSONDecoder().decode(
