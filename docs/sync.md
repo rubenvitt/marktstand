@@ -140,7 +140,8 @@ Bleibt ein Artikel nach Katalog, Regeln und Jev bei „Sonstiges“, wählt Clau
 - **Feste Kennung:** „dep-“ und der Hash des ersten Namens, ohne Groß/Klein, Leerzeichen und Umlaute. Legen zwei Geräte dieselbe zugleich an, treffen sie sich im selben Record, der zuerst gespeicherte gilt.
 - **Artikel werden nie umgeschrieben.** Umbenennen ändert den Eintrag. Zusammenlegen und Löschen lassen ihn als Verweis (`into`) oder Grabstein stehen, deshalb legt Claude Gelöschtes nicht unter demselben Namen wieder an.
 - **Beim Lesen entscheidet jedes Gerät gleich** (`ListDepartments`): Gleiche Namen sind eine Abteilung, eine feste geht vor. Entstehen durch Gleichzeitigkeit mehr als acht, zählen die älteren, dann die kleinere Kennung. Was ins Leere zeigt, fällt an Katalog und Regeln zurück, sonst an „Sonstiges“.
-- **Gleichzeitig umbenannt oder gelöscht:** Es gilt, was zuerst gespeichert war, ohne Hinweis. Artikel gehen dabei nicht verloren.
+- **Änderung schlägt Anlage:** Claude legt mit Generation 1 an, jede Änderung des Nutzers zählt hoch, und die höhere gilt.
+- **Zwei Nutzer ändern gleichzeitig:** Bei gleicher Generation gilt, was zuerst gespeichert war, ohne Hinweis. Artikel gehen dabei nicht verloren.
 - **Vor dem ersten Build in Produktion** muss `Item.ownCategory` im Schema stehen, sonst lehnt CloudKit so einsortierte Artikel ab [S].
 
 ### Verlassen, Entfernen, Konto

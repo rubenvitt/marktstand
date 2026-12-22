@@ -403,6 +403,22 @@ struct DepartmentStoreTests {
         #expect(try pair.a.items.count == 1 && pair.b.items.count == 1)
     }
 
+    /// Beide legen „Garten“ an, B ändert ihn vor dem ersten Abgleich: Die Anlage von A darf das nicht überschreiben.
+    @Test(arguments: [true, false], [true, false])
+    func userChangeWinsAgainstSimultaneousCreation(deletes: Bool, creatorFirst: Bool) async throws {
+        let pair = try await Pair()
+        try pair.a.create("Garten")
+        let garden = try pair.b.create("Garten")
+        if deletes {
+            try pair.b.store.removeDepartment(garden, into: nil, in: pair.b.list.id)
+        } else {
+            try pair.b.store.renameDepartment(garden, to: "Beet", in: pair.b.list.id)
+        }
+        for device in creatorFirst ? [pair.a, pair.b] : [pair.b, pair.a] { await device.sync.syncNow() }
+        await pair.settle()
+        for device in [pair.a, pair.b] { #expect(try device.own == (deletes ? [] : ["Beet"])) }
+    }
+
     @Test func changesNeedNoNetwork() async throws {
         let pair = try await Pair()
         try pair.a.create("Garten")
