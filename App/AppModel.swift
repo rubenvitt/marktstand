@@ -1,4 +1,5 @@
 import CloudKit
+import MarktstandDesign
 import MarktstandStore
 import SwiftUI
 
@@ -7,6 +8,8 @@ final class AppModel {
     let store: ListStore
     /// `nil` ohne iCloud-Berechtigung, dann bleibt alles lokal.
     let cloud: (transport: CloudKitTransport, coordinator: SyncCoordinator)?
+    /// Bilder und Abteilungen für unbekannte Artikel, siehe docs/schluessel.md.
+    let smart: SmartQueue
     var message: String?
 
     init() throws {
@@ -20,6 +23,7 @@ final class AppModel {
         cloud = (transport, coordinator)
         Task { await coordinator.start() }
         #endif
+        smart = SmartQueue(store: store, coordinator: cloud?.coordinator, icon: { Artwork.seedTexts[$0] })
     }
 
     /// Führt eine lokale Änderung aus und zeigt Fehler an, statt sie zu verschlucken.
@@ -35,7 +39,10 @@ final class AppModel {
 
     func sync() {
         guard let cloud else { return }
-        Task { await cloud.coordinator.syncNow() }
+        Task {
+            await cloud.coordinator.syncNow()
+            await smart.start()
+        }
     }
 
     /// Der letzte Haken vor dem Einstecken des iPhones soll noch hinausgehen.
@@ -50,6 +57,7 @@ final class AppModel {
         identifier = application.beginBackgroundTask { end() }
         Task {
             await cloud.coordinator.syncNow()
+            await smart.suspend()
             end()
         }
     }
