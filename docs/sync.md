@@ -48,11 +48,11 @@ Private Datenbank des Eigentümers
 └─ Zone „list-<UUID>“         eine je Liste, von Anfang an; Teilen = CKShare(recordZoneID:)
    ├─ List        name, color
    ├─ Item        <UUID>
-   ├─ Enrichment  „img-<sha256>“ / „cat-<sha256>“
+   ├─ Enrichment  „img-<sha256>“ / „cat-<sha256>“ / „llm-<sha256>“ / „dep-<sha256>“
    └─ cloudkit.zoneshare      nur wenn geteilt
 Teilnehmende sehen dieselbe Zone in ihrer geteilten Datenbank.
 
-Item:        name, qty, unit, note, category, round, checkedRound, deletedRound
+Item:        name, qty, unit, note, category, ownCategory, round, checkedRound, deletedRound
 Enrichment:  status (claimed|done|failed), claimToken, svg oder category, generation
 
 Lokal (SQLite, App Group), je Record zusätzlich:
@@ -122,6 +122,26 @@ Zum Dienst selbst (Warteschlange, Limit, Schlüssel) siehe [schluessel.md](schlu
 - Der Hash ist nötig, weil Record-Namen nur ASCII und höchstens 255 Zeichen erlauben [B].
 - Ohne Netz kein Claim und kein Aufruf. Rein lokale Listen brauchen keinen Claim. Wer nur lesen darf, erzeugt nichts.
 - **Restrisiko:** Eine zweite Zahlung ist möglich, wenn ein Gerät nach dem Bezahlen abstürzt oder länger als die Frist ohne Netz ist. Derselbe Artikel in zwei Listen verschiedener Personen wird zweimal erzeugt.
+
+### Eigene Abteilungen
+
+Bleibt ein Artikel nach Katalog, Regeln und Jev bei „Sonstiges“, wählt Claude eine Abteilung der Liste oder legt eine an (höchstens acht je Liste).
+
+| Was | Wo | Neu in CloudKit |
+|---|---|---|
+| Claudes Antwort je Artikel | `Enrichment` „llm-“, Feld `category`, mit Claim wie „cat-“ | nichts |
+| Abteilung: Name, Farbe, Platz | `Enrichment` „dep-“, als JSON im verschlüsselten Feld `svg` | nichts |
+| Vom Nutzer einsortierter Artikel | `Item.ownCategory`, daneben `category = "other"` | **ein Textfeld** |
+
+- **Warum ein neues Feld:** Eine ältere Version versteht eine fremde Kennung in `category` nicht und überschreibt sie beim nächsten Haken. Felder, die sie nicht kennt, lässt sie stehen. Sie zeigt den Artikel unter „Sonstiges“.
+- **Gelesen wird `ownCategory` nur neben `category = "other"`.** Sortiert eine ältere Version um, gilt also ihre Wahl.
+- **Warum kein eigener Record-Typ:** Claim, Hochladen, Vollabgleich und „Als eigene Liste behalten“ gelten für `Enrichment` schon. Ältere Versionen überspringen unbekannte Präfixe. Dass im Feld `svg` JSON steht, ist der Preis dafür.
+- **„llm-“ statt „cat-“:** Ein fertiges „cat-“ wird nie neu beansprucht. Mit eigenem Record gilt der Claim auch für Artikel, zu denen Jev längst geantwortet hat.
+- **Feste Kennung:** „dep-“ und der Hash des ersten Namens, ohne Groß/Klein, Leerzeichen und Umlaute. Legen zwei Geräte dieselbe zugleich an, treffen sie sich im selben Record, der zuerst gespeicherte gilt.
+- **Artikel werden nie umgeschrieben.** Umbenennen ändert den Eintrag. Zusammenlegen und Löschen lassen ihn als Verweis (`into`) oder Grabstein stehen, deshalb legt Claude Gelöschtes nicht unter demselben Namen wieder an.
+- **Beim Lesen entscheidet jedes Gerät gleich** (`ListDepartments`): Gleiche Namen sind eine Abteilung, eine feste geht vor. Entstehen durch Gleichzeitigkeit mehr als acht, zählen die älteren, dann die kleinere Kennung. Was ins Leere zeigt, fällt an Katalog und Regeln zurück, sonst an „Sonstiges“.
+- **Gleichzeitig umbenannt oder gelöscht:** Es gilt, was zuerst gespeichert war, ohne Hinweis. Artikel gehen dabei nicht verloren.
+- **Vor dem ersten Build in Produktion** muss `Item.ownCategory` im Schema stehen, sonst lehnt CloudKit so einsortierte Artikel ab [S].
 
 ### Verlassen, Entfernen, Konto
 

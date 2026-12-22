@@ -158,6 +158,8 @@ extension ListStore {
         }
     }
 
+    public func currentItems(in listID: String) throws -> [Item] { try db.read { try Self.visibleItems($0, listID: listID) } }
+
     public func currentLists() throws -> [ShoppingList] { try db.read(Self.visibleLists) }
 
     /// Ändert sich mit allem, was ein Widget zeigt, aber nicht durch bloßes Senden: Neu laden kostet das Tagesbudget.

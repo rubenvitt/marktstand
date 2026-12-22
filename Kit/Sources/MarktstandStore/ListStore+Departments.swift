@@ -11,6 +11,8 @@ public enum DepartmentError: Error {
 /// Eigene Abteilungen einer Liste. Sie liegen als `dep-`-Records neben Bildern und Zuordnungen, siehe docs/sync.md.
 /// Artikel werden dabei nie angefasst: Umbenannt, zusammengelegt und gelöscht wird nur der Eintrag, auf den sie zeigen.
 extension ListStore {
+    public func departments(in listID: String) throws -> ListDepartments { try db.read { try Self.departments($0, listID: listID) } }
+
     static func departments(_ db: Database, listID: String) throws -> ListDepartments { ListDepartments(try definitions(db, listID)) }
 
     private static func definitions(_ db: Database, _ listID: String) throws -> [String: DepartmentDefinition] {
