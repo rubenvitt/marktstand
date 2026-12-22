@@ -114,7 +114,10 @@ public actor CloudKitTransport: CloudTransport {
 
     /// Nimmt eine Einladung an, bei laufender App wie beim Kaltstart.
     public func accept(_ metadata: CKShare.Metadata, coordinator: SyncCoordinator) async throws {
-        guard metadata.containerIdentifier == container.containerIdentifier, metadata.participantRole != .owner else { return }
+        guard metadata.containerIdentifier == container.containerIdentifier else {
+            return coordinator.store.addLog("Einladung gehört zu einem anderen Container")
+        }
+        guard metadata.participantRole != .owner else { return coordinator.store.addLog("Einladung in die eigene Liste ignoriert") }
         if metadata.participantStatus != .accepted {
             _ = try await translated { try await self.container.accept(metadata) }
         }

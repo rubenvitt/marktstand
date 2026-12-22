@@ -293,6 +293,12 @@ public final class ListStore: Sendable {
         return changes
     }
 
+    /// Schreibt nur die Art des Fehlers ins Protokoll: Beschreibungen von CloudKit können Artikelnamen enthalten.
+    public func addLog(_ text: String, error: any Error) {
+        let reason = (error as? CloudError)?.logText ?? "\((error as NSError).domain) \((error as NSError).code)"
+        addLog("\(text): \(reason)")
+    }
+
     /// Auch innerhalb einer Transaktion erlaubt. Das Protokoll ist Diagnose: Ein Fehler hier darf den Abgleich nicht aufhalten.
     func addLog(_ text: String) {
         db.asyncWrite({ db in

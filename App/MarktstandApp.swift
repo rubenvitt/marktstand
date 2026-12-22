@@ -32,6 +32,14 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     /// Hier statt in einer Ansicht: Eine stille Mitteilung startet die App auch ohne Oberfläche.
     let model = Result { try AppModel() }
 
+    /// `UIApplication.shared.delegate` ist SwiftUIs eigenes Objekt, nicht dieses.
+    private(set) static var shared: AppDelegate?
+
+    override init() {
+        super.init()
+        Self.shared = self
+    }
+
     func application(
         _ application: UIApplication, configurationForConnecting session: UISceneSession, options: UIScene.ConnectionOptions
     ) -> UISceneConfiguration {
@@ -53,7 +61,7 @@ final class SceneDelegate: NSObject, UIWindowSceneDelegate {
     }
 
     private func accept(_ metadata: CKShare.Metadata) {
-        guard let delegate = UIApplication.shared.delegate as? AppDelegate, case .success(let model) = delegate.model else { return }
+        guard case .success(let model) = AppDelegate.shared?.model else { return }
         model.accept(metadata)
     }
 }

@@ -116,7 +116,7 @@ private struct ListTestView: View {
             } catch { model.message = "Artikel nicht lesbar." }
         }
         .sheet(isPresented: Binding { share != nil } set: { if !$0 { share = nil } }, onDismiss: model.sync) {
-            if let share, let cloud = model.cloud { SharingView(share: share, container: cloud.transport.container) }
+            if let share, let cloud = model.cloud { SharingView(share: share, container: cloud.transport.container, store: model.store) }
         }
         .confirmationDialog("Kopie behalten?", isPresented: $asksToLeave, titleVisibility: .visible) {
             Button("Kopie behalten") { leave(keepingCopy: true) }
@@ -198,6 +198,7 @@ private struct LogView: View {
 private struct SharingView: UIViewControllerRepresentable {
     let share: CKShare
     let container: CKContainer
+    let store: ListStore
 
     func makeUIViewController(context: Context) -> UICloudSharingController {
         let controller = UICloudSharingController(share: share, container: container)
@@ -207,14 +208,19 @@ private struct SharingView: UIViewControllerRepresentable {
     }
 
     func updateUIViewController(_ controller: UICloudSharingController, context: Context) {}
-    func makeCoordinator() -> Coordinator { Coordinator(title: share[CKShare.SystemFieldKey.title] as? String) }
+    func makeCoordinator() -> Coordinator { Coordinator(title: share[CKShare.SystemFieldKey.title] as? String, store: store) }
 
     final class Coordinator: NSObject, UICloudSharingControllerDelegate {
         let title: String?
-        init(title: String?) { self.title = title }
+        let store: ListStore
+        init(title: String?, store: ListStore) {
+            self.title = title
+            self.store = store
+        }
         func itemTitle(for controller: UICloudSharingController) -> String? { title }
-        // Der Controller zeigt den Fehler selbst an.
-        func cloudSharingController(_ controller: UICloudSharingController, failedToSaveShareWithError error: any Error) {}
+        func cloudSharingController(_ controller: UICloudSharingController, failedToSaveShareWithError error: any Error) {
+            store.addLog("Freigabe nicht gespeichert", error: error)
+        }
     }
 }
 

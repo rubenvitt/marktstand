@@ -60,6 +60,7 @@ final class AppModel {
             do {
                 try await cloud.transport.accept(metadata, coordinator: cloud.coordinator)
             } catch {
+                store.addLog("Einladung nicht angenommen", error: error)
                 message = "Die Einladung ließ sich nicht annehmen. Öffne den Link noch einmal, sobald du online bist."
             }
         }
@@ -70,6 +71,7 @@ final class AppModel {
         do {
             return try await cloud.transport.share(listID: list.id, coordinator: cloud.coordinator)
         } catch {
+            store.addLog("Teilen fehlgeschlagen", error: error)
             message = "Teilen ist gerade nicht möglich. Prüfe Internet und iCloud-Anmeldung."
             return nil
         }
@@ -95,6 +97,7 @@ final class AppModel {
                 case .unavailable: "Die Liste ist noch nicht in iCloud oder schreibgeschützt."
                 }
             } catch {
+                store.addLog("Claim fehlgeschlagen", error: error)
                 message = "Claim fehlgeschlagen."
             }
         }
