@@ -47,3 +47,10 @@ viewBox 96, Ware 2 bis 94, kein Strich, höchstens 12 Formen und 6 Farben aus de
 
 ## Bewegung
 Abhaken: Ware fällt 24 pt und verblasst (0,25 s), Loch bleibt, dann wächst die nächste Ware (Feder 0,35 s). Hinzufügen: Ware springt aus dem Bild in die Liste, das Loch bleibt. Eingaben laufen weiter. Reduzierte Bewegung: nur Überblenden.
+
+## Mac
+- Bänder über die ganze Breite, Glas nur für Werkzeugleiste, Eingabe und Seitenleiste. Name der Abteilung links als Spalte, unter 620 pt Breite darüber. Kacheln in gleich breiten Spalten (groß ab 172 pt, dicht ab 216 pt).
+- Schnitt 4 % der Breite, höchstens 40 pt, sonst entstehen auf breiten Fenstern leere Keile.
+- Zeiger: 7 % Tinte beim Überfahren, 16 % und Rand bei Auswahl. Der Haken erscheint nur dort, sein Platz bleibt immer frei.
+- Größe über ⌘+ und ⌘−, 80 bis 200 %, statt Dynamic Type.
+- Inspector: Kopf in Farbe und Schnitt der Abteilung, darunter gewöhnliche Mac-Felder.

@@ -1,6 +1,6 @@
 # Marktstand
 
-Befehle: siehe README. Vor jedem Commit mindestens `make kit-test`, bei App-Änderungen `make build`.
+Befehle: siehe README. Vor jedem Commit mindestens `make kit-test`, bei App-Änderungen `make build`, bei `Mac`, `Shared` oder gemeinsamen App-Dateien auch `make mac-test`.
 
 ## Aufbau
 - `Kit/Sources/MarktstandCore`: Fachlogik (Zerlegen, Suche, Katalog, Kategorien, SVG-Prüfung, Merge). Nur Foundation.
@@ -8,6 +8,7 @@ Befehle: siehe README. Vor jedem Commit mindestens `make kit-test`, bei App-Änd
 - `Kit/Sources/MarktstandDesign`: SwiftUI-Bausteine nach `docs/design/design-system.md`.
 - `Watch`, `WatchWidget`: App und Komplikation der Uhr. Eigene Datenbank, keine Schlüssel, erzeugt keine Bilder.
 - `Widgets`: Home- und Sperrbildschirm. Liest und hakt ab, migriert und gleicht nie ab. `Shared` gehört zu App und Widgets.
+- `Mac`: eigenständige Mac-App (`docs/mac.md`). Übernimmt aus `App` nur, was in `project.yml` steht. Unterschiede der Plattformen in `App/Platform.swift`.
 - `App`: Bildschirme, Siri (`App/Intents`) und Plattform-Anbindung. Das `.xcodeproj` entsteht aus `project.yml`.
 
 ## Regeln
