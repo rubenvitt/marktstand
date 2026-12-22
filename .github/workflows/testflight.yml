@@ -21,7 +21,7 @@ jobs:
     # Die Secrets liegen nur in dieser Umgebung und gelten nur für den Branch main.
     environment: testflight
     if: github.ref == 'refs/heads/main'
-    runs-on: macos-latest
+    runs-on: xcode-27
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - run: brew install xcodegen
