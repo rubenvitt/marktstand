@@ -342,7 +342,12 @@ public actor SyncCoordinator {
             if let old = item {
                 let merged = mergeItem(base: (old.base ?? server).clamped, local: old.state, server: server)
                 item?.state = merged.item.clamped
-                item?.notice = Self.notice(old.notice, adding: merged.notices)
+                let notices = try merged.notices.map { notice in
+                    // Hier steht nur die Kennung, der Hinweis braucht den Namen.
+                    guard case .category(let other?) = notice, other.isOwn else { return notice }
+                    return .category(other: try ListStore.departments(db, listID: list.id).resolve(other))
+                }
+                item?.notice = Self.notice(old.notice, adding: notices)
             } else {
                 item = Item(listID: list.id, id: name, state: server.sanitized(fallback: nil))
             }

@@ -130,8 +130,9 @@ extension ListStore {
             let items = try Self.visibleItems(db, listID: list.id)
             let open = items.filter(\.state.isOpen)
             var library = catalog.updated(knownNames: [], corrections: try Self.corrections(db), usage: [:])
-            let categories = try Self.results(db, listID: list.id, .category, for: open.map(\.state.name))
-            library.generated = GeneratedArticles(department: { categories.department(for: $0) }, svg: { _ in nil })
+            let categories = try Self.results(db, listID: list.id, [.category, .choice], for: open.map(\.state.name))
+            library.generated = GeneratedArticles(
+                departments: categories.departments, department: { categories.department(for: $0) }, svg: { _ in nil })
 
             var sections = MarktstandStore.sections(of: open, library: library)
             let openCount = sections.reduce(0) { $0 + $1.entries.count }
@@ -143,7 +144,7 @@ extension ListStore {
             sections.removeAll(where: \.entries.isEmpty)
 
             let undrawn = sections.flatMap(\.entries).filter { $0.artwork == nil }.map(\.name)
-            let drawings = try Self.results(db, listID: list.id, .image, for: undrawn)
+            let drawings = try Self.results(db, listID: list.id, [.image], for: undrawn)
             for section in sections.indices {
                 for entry in sections[section].entries.indices where sections[section].entries[entry].artwork == nil {
                     sections[section].entries[entry].artwork =
