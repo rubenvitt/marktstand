@@ -16,6 +16,9 @@ final class AppModel {
     private(set) var library: ArticleLibrary?
     /// Erklärt in einem Satz, warum gerade nichts abgeglichen wird.
     private(set) var cloudNotice: String?
+    /// iCloud hat geantwortet, ist nicht erreichbar oder braucht zu lange: Ohne Listen geht es jetzt mit „Einkauf“ los.
+    /// Das ist auch zu früh harmlos, siehe `ListStore.ensureList`.
+    private(set) var canStartWithoutCloud = false
 
     init() throws {
         #if DEBUG
@@ -26,11 +29,19 @@ final class AppModel {
         #if targetEnvironment(simulator)
         // shortcut: Unsignierte Builds stürzen bei `CKContainer` ab. Für iCloud im Simulator einen signierten Build unterscheiden.
         cloud = nil
+        canStartWithoutCloud = true
         #else
         let transport = CloudKitTransport(containerIdentifier: "iCloud.dev.rubeen.marktstand")
         let coordinator = SyncCoordinator(store: store, transport: transport)
         cloud = (transport, coordinator)
-        Task { await coordinator.start() }
+        Task {
+            await coordinator.start()
+            canStartWithoutCloud = true
+        }
+        Task {
+            try? await Task.sleep(for: .seconds(4))
+            canStartWithoutCloud = true
+        }
         #endif
         let store = store
         smart = SmartQueue(
@@ -41,25 +52,7 @@ final class AppModel {
     }
 
     private func observeArticles() async {
-        let store = store
-        let base = await Task.detached(priority: .userInitiated) {
-            do {
-                return ArticleLibrary(catalog: try Catalog.bundled().items)
-            } catch {
-                store.addLog("Katalog nicht lesbar", error: error)
-                return ArticleLibrary(catalog: [])
-            }
-        }.value
-        do {
-            for try await data in store.articleData() {
-                library = await Task.detached(priority: .userInitiated) {
-                    base.updated(knownNames: data.knownNames, corrections: data.corrections, usage: data.usage)
-                }.value
-            }
-        } catch {
-            store.addLog("Artikelwissen nicht lesbar", error: error)
-            library = library ?? base
-        }
+        for await new in store.libraries() { library = new }
     }
 
     func checkAccount() {
@@ -73,6 +66,7 @@ final class AppModel {
             case .noAccount: Self.signedOutNotice
             default: "iCloud ist gerade nicht erreichbar. Alles ist gespeichert und wird später abgeglichen."
             }
+            if cloudNotice != nil { canStartWithoutCloud = true }
         }
     }
 

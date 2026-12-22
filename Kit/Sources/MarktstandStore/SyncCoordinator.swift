@@ -116,9 +116,10 @@ public actor SyncCoordinator {
     private func fetch(_ scope: CloudScope) async {
         do {
             let weekAgo = now().addingTimeInterval(-7 * 24 * 3600)
-            try await store.db.write { db in
+            let account = try await store.db.write { db in
                 let last = try Date.fetchOne(db, sql: "SELECT lastFetchAt FROM engine WHERE scope = ?", arguments: [scope.rawValue])
                 if let last, last < weekAgo { try Self.flagAllForReconcile(db, scope) }
+                return try ListStore.accountID(db, scope)
             }
             if failedToPersist.contains(scope) { await startEngine(scope) }
             do {
@@ -134,7 +135,10 @@ public actor SyncCoordinator {
             guard !failedToPersist.contains(scope) else { return }
             let date = now()
             try await store.db.write { db in
-                try db.execute(sql: "UPDATE engine SET lastFetchAt = ? WHERE scope = ?", arguments: [date, scope.rawValue])
+                // Kam die Anmeldung erst währenddessen, hat die Engine womöglich noch gar nichts abgeholt.
+                try db.execute(
+                    sql: "UPDATE engine SET lastFetchAt = ? WHERE scope = ? AND accountID IS ?",
+                    arguments: [date, scope.rawValue, account])
             }
         } catch {
             log(scope, "Abholen fehlgeschlagen", error)
@@ -184,6 +188,7 @@ public actor SyncCoordinator {
                 if let user, scope == .private {
                     // Ohne Anmeldung angelegte Listen gehörten noch keinem Konto.
                     try db.execute(sql: "UPDATE list SET accountID = ? WHERE accountID IS NULL", arguments: [user])
+                    try ListStore.removeUntouchedDefault(db)
                 }
                 try Self.flagAllForReconcile(db, scope)
                 return try ListStore.pendingChanges(db, scope)
@@ -516,6 +521,7 @@ public actor SyncCoordinator {
 
     /// Sorgt dafür, dass Zone und Inhalt auf dem Server sind, bevor die Freigabe entsteht.
     func prepareForSharing(listID: String) async throws -> (zone: ZoneID, title: String) {
+        try await store.db.write { try ListStore.keepDefaultList($0, listID) }
         // Der erste Durchlauf legt womöglich erst die Zone an.
         for _ in 0..<2 { await send(.private) }
         guard let list = try await store.db.read({ try ShoppingList.fetchOne($0, key: listID) }) else { throw StoreError.notFound }
@@ -563,8 +569,10 @@ public actor SyncCoordinator {
     private static func findOrCreateList(_ db: Database, _ zone: ZoneID, _ scope: CloudScope) throws -> ShoppingList? {
         if var list = try list(db, zone, scope) {
             list.zoneSaved = true
-            if list.status == .removed { list.status = .active }
+            let isBack = list.status == .removed
+            if isBack { list.status = .active }
             try list.update(db)
+            if isBack { try ListStore.removeUntouchedDefault(db) }
             return list
         }
         guard let accountID = try ListStore.accountID(db, scope) else { return nil }
@@ -574,6 +582,7 @@ public actor SyncCoordinator {
             accountID: accountID, scope: scope, zone: zone, state: placeholder, base: placeholder, zoneSaved: true,
             isShared: scope == .shared)
         try list.insert(db)
+        try ListStore.removeUntouchedDefault(db)
         return list
     }
 

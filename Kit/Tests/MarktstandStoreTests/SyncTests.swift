@@ -18,9 +18,10 @@ struct Device {
     let sync: SyncCoordinator
     let clock = TestClock()
 
-    init(_ cloud: FakeCloud, user: String?) async throws {
+    init(_ cloud: FakeCloud, user: String?, isOffline: Bool = false) async throws {
         store = try ListStore()
         transport = FakeTransport(cloud: cloud, user: user)
+        await transport.set(\.isOffline, isOffline)
         sync = SyncCoordinator(
             store: store, transport: transport,
             now: { [clock] in Date(timeIntervalSince1970: clock.elapsed) }, uptime: { [clock] in clock.elapsed })
