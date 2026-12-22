@@ -40,7 +40,7 @@ Die Schätzung beruht auf der Größe unserer Anfragen, gemessen ist noch nichts
 2. Bleibt es bei „Sonstiges“ oder „unklar“, entscheidet Claude, einmal je Artikel und Liste. Kennen schon Katalog oder Regeln nur „Sonstiges“ (Blumenerde, Druckerpapier), fragt die App Claude ohne Umweg über Jev.
 3. Ein selbst gewähltes „Sonstiges“ ist endgültig.
 
-Claude bekommt nur den Artikelnamen und die Namen der Abteilungen dieser Liste, Jev weiterhin nur die festen. Für einen Artikel, zu dem Jev noch nicht geantwortet hat (kein Schlüssel, ausgeschaltet), wird Claude nicht gefragt. Der Schalter für Bilder gilt auch für Abteilungen.
+Claude bekommt nur den Artikelnamen und die Namen der Abteilungen dieser Liste, Jev weiterhin nur die festen. Ist Jev eingerichtet, wartet Claude auf dessen Antwort. Ohne Jev-Schlüssel oder mit ausgeschaltetem Jev entscheidet Claude allein. Der Schalter für Bilder gilt auch für Abteilungen.
 
 Die Antwort gilt als fremder Text: 2 bis 30 lateinische Zeichen, nicht der Artikel selbst, Farbe und Platz nur aus fester Auswahl. Unbrauchbares wird als „unklar“ gespeichert und nicht noch einmal bezahlt.
 

@@ -9,7 +9,7 @@ struct SmartJob: Hashable, Sendable {
     var kind: EnrichmentKind
     var article: String
     var department: Department?
-    /// Katalog und Regeln kennen den Artikel nicht, zuerst antwortet Jev.
+    /// Katalog und Regeln kennen den Artikel nicht, zuerst antwortet Jev, falls eingerichtet.
     var needsJev = false
     var wish: SmartWish?
 
@@ -196,6 +196,16 @@ public actor SmartQueue {
         }
     }
 
+    /// Mit Jev-Schlüssel bekommt Jev immer das erste Wort, auch wenn es gerade pausiert.
+    private func usesJev() -> Bool {
+        do {
+            let isEnabled = try store.db.read { try ListStore.smartStatus($0, at: now()) }.services[.jev]?.isEnabled ?? false
+            return try isEnabled && keys.key(for: .jev) != nil
+        } catch {
+            return true
+        }
+    }
+
     private func hasBudget(_ job: SmartJob) -> Bool {
         (try? store.db.read { try ListStore.requireBudget($0, job.service, listID: job.listID, at: now()) }) != nil
     }
@@ -211,7 +221,7 @@ public actor SmartQueue {
 
     /// Offene Artikel ohne Antwort. Abteilungen vor Bildern, eigene Listen vor fremden.
     private func jobs(_ ready: Set<SmartService>) throws -> [SmartJob] {
-        let (corrections, now, index) = (corrections(), now(), try catalog().index)
+        let (corrections, usesJev, now, index) = (corrections(), usesJev(), now(), try catalog().index)
         return try store.db.read { db in
             var jobs: [SmartJob] = []
             for list in try ListStore.visibleLists(db) where list.isWritable {
@@ -238,7 +248,7 @@ public actor SmartQueue {
                         guard state.attempts < Self.maxAttempts, state.notBefore.map({ $0 <= now }) ?? true, seen.insert(id).inserted else { return }
                         jobs.append(SmartJob(
                             listID: list.id, id: id, kind: kind, article: article,
-                            department: isUndecided ? nil : local, needsJev: local == nil, wish: state.wish))
+                            department: isUndecided ? nil : local, needsJev: local == nil && usesJev, wish: state.wish))
                     }
                     add(.category, isNeeded: local == nil)
                     add(.choice, isNeeded: isUndecided)

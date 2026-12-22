@@ -230,6 +230,14 @@ struct DepartmentStoreTests {
 
     // MARK: - Limit und Schlüssel
 
+    @Test func withoutJevClaudeDecidesAlone() async throws {
+        let device = try await single("Xylofrucht")
+        let api = StubAPI.undecided { _ in .department("Haushalt") }
+        try await device.smart(api, keys: api.keys.filter { $0.key == .claude }).run()
+        #expect(try device.shown() == ["Xylofrucht": "Haushalt"])
+        #expect(api.calls(.jev).isEmpty)
+    }
+
     @Test func withoutKeyOrBudgetItStaysOther() async throws {
         let device = try await single("Blumenerde")
         let api = StubAPI.undecided { _ in .department("Garten") }
