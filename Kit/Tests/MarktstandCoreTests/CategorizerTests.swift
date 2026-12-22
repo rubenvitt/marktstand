@@ -1,10 +1,13 @@
+import Foundation
 import MarktstandCore
 import Testing
 
-private let index = ArticleIndex([
-    CatalogItem(id: "tofu", name: "Tofu", synonyms: ["Räuchertofu"], department: .chilled),
-    CatalogItem(id: "eistee", name: "Eistee", department: .other),
-])
+/// Der echte Katalog: Die Wortregeln bauen auf seinen Namen auf.
+private let index: ArticleIndex = {
+    let file = AcceptanceTests.root.appending(path: "Kit/Sources/MarktstandCore/Resources/catalog.json")
+    let catalog = try! JSONDecoder().decode(Catalog.self, from: Data(contentsOf: file))
+    return ArticleIndex([CatalogItem(id: "eigen", name: "Zauberpulver", department: .sweets)] + catalog.items)
+}()
 
 private func guess(_ name: String, corrections: [String: Department] = [:]) -> (department: Department, source: CategorySource)? {
     category(for: name, corrections: corrections, index: index)
@@ -13,28 +16,50 @@ private func guess(_ name: String, corrections: [String: Department] = [:]) -> (
 struct CategorizerTests {
     @Test func correctionBeatsCatalogBeatsRule() throws {
         #expect(try #require(guess("EISTEE", corrections: ["eistee": .sweets])) == (.sweets, .correction))
-        #expect(try #require(guess("Eistee")) == (.other, .catalog))
+        #expect(try #require(guess("Eistee")) == (.drinks, .catalog))
         #expect(try #require(guess("Pfirsicheistee")) == (.drinks, .rule))
-        #expect(guess("Räuchertofu")?.source == .catalog)
+        #expect(try #require(guess("Zauberpulver")) == (.sweets, .catalog))
+    }
+
+    /// Das Grundwort zählt, längere Ausnahmen gehen vor.
+    @Test(arguments: [
+        ("Birnensaft", Department.drinks), ("Almkäse", .chilled), ("Kirschkuchen", .bakery), ("Kaesekuchen", .bakery),
+        ("Leberkäse", .meat), ("Sushireis", .pantry), ("Pistazieneis", .frozen), ("Erdbeereis", .frozen), ("Schwein", .meat),
+        ("Pinot-Weißwein", .drinks), ("Haselnussbutter", .pantry), ("Sonnenmilch", .drugstore), ("Hundekuchen", .pet),
+        ("Fischsalat", .chilled), ("Bataviasalat", .produce), ("Dosenöffner", .household), ("Gefrierdosen", .household),
+        ("Hühnerherzen", .meat), ("Rinderherz", .meat), ("Lebkuchenherzen", .sweets), ("Fernsehzeitschrift", .other),
+        ("Bio-Milch", .chilled), ("Dosenbier", .drinks), ("Katzenklumpstreu", .pet), ("Zuckerstreuer", .household),
+    ])
+    func headWordDecides(name: String, department: Department) {
+        #expect(guess(name)?.department == department)
+    }
+
+    /// Zusätze ändern nichts, außer sie ändern die Aufbewahrung.
+    @Test(arguments: [
+        ("Rote Bete frisch", Department.produce), ("Parmesan am Stück", .chilled), ("Frische Vollmilch 3,5 %", .chilled),
+        ("Gehacktes halb und halb", .meat), ("Joghurt mit Erdbeeren", .chilled), ("Joghurt Erdbeere", .chilled),
+        ("Toiletten Papier", .drugstore), ("Pizza Salami", .frozen), ("Shampoo für Babys", .drugstore), ("Futter für Hunde", .pet),
+        ("Tiefkühl-Erbsen", .frozen), ("Erbsen TK", .frozen), ("TK-Himbeeren", .frozen), ("Gefrierbeutel groß", .household),
+        ("Tomaten getrocknet", .pantry), ("Tomaten gehackt", .pantry), ("Birnen im Glas", .pantry), ("Kichererbsen Dose", .pantry),
+        ("Bier in der Dose", .drinks), ("Katzenfutter in der Dose", .pet), ("Joghurt im Glas", .chilled), ("Vegane Bratwürste", .chilled),
+    ])
+    func descriptionsAreIgnored(name: String, department: Department) {
+        #expect(guess(name)?.department == department)
     }
 
     @Test(arguments: [
-        ("Apfelsaft", Department.drinks), ("Bergkäse", .chilled), ("Käsekuchen", .bakery), ("Kaesekuchen", .bakery),
-        ("Leberkäse", .meat), ("Basmatireis", .pantry), ("Milchreis", .pantry), ("Vanilleeis", .frozen),
-        ("Erdbeereis", .frozen), ("Wassereis", .frozen), ("Rucola", .produce), ("Schwein", .meat), ("Weißwein", .drinks),
-        ("Erdnussbutter", .pantry), ("Sonnenmilch", .drugstore), ("Kokosmilch", .pantry), ("Zahnpasta", .drugstore),
-        ("Glühbirnen", .household), ("Olivenöl", .pantry), ("Hundekuchen", .pet), ("Mundwasser", .drugstore),
-        ("Tiefkühlpizza", .frozen), ("tiefkühl-Erbsen", .frozen), ("TK Spinat", .frozen), ("TK-Spinat", .frozen), ("Bio-Milch", .chilled), ("Gefrierbeutel", .household),
-        ("Joghurt mit Erdbeeren", .chilled), ("Shampoo für Babys", .drugstore), ("Frische Vollmilch 3,5 %", .chilled),
-        ("Kartoffelsalat", .chilled), ("Eier", .chilled), ("Kirschen im Glas", .pantry), ("Dosenpfirsiche", .pantry),
-        ("Bier in der Dose", .drinks), ("Cola aus der Dose", .drinks), ("Dosenbier", .drinks),
-        ("Katzenfutter in der Dose", .pet), ("Joghurt im Glas", .chilled), ("Vegane Bratwürste", .chilled), ("Müllbeutel", .household),
+        ("Zwibeln", Department.produce), ("paprka rot", .produce), ("ruccola", .produce), ("karoten", .produce), ("avokado", .produce),
+        ("Mozarella", .chilled), ("sallami am stück", .meat), ("Hänchenschenkel", .meat), ("Erdbeermarmelde", .pantry),
     ])
-    func rules(name: String, department: Department) throws {
+    func typos(name: String, department: Department) throws {
         #expect(try #require(guess(name)) == (department, .rule))
     }
 
-    @Test(arguments: ["", "Geschenk", "Alkohol", "Joghurt Erdbeere", "Käse Kuchen", "Teebeutel", "Dosenöffner", "Gefrierdosen", "Blumenkohl-Pizzaboden", "mit Milch", "🥛"])
+    /// „frisch“ ist kein vertippter Fisch, „Schlauch“ kein Lauch, „Crème brulee“ keine Hautcreme.
+    @Test(arguments: [
+        "", "Geschenk", "Alkohol", "frisch", "Fahrradschlauch", "Kaffee Maschine", "Pizza Hefeteig", "Buttercreme", "Eierkarton",
+        "Crème brulee", "Wurst Käse", "mit Milch", "Paket abholen", "🥛",
+    ])
     func unclearStaysNil(name: String) {
         #expect(guess(name) == nil)
     }
