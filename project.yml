@@ -6,6 +6,7 @@ options:
   deploymentTarget:
     # Liquid Glass gibt es ab 26; watchOS 27 schlösse ältere Uhren aus (docs/sync.md).
     iOS: "26.0"
+    watchOS: "26.0"
   createIntermediateGroups: true
   generateEmptyDirectories: true
 
@@ -40,6 +41,8 @@ targets:
         product: MarktstandStore
       - package: Kit
         product: MarktstandDesign
+      # Landet unter Watch/ im Paket der iOS-App.
+      - target: MarktstandWatch
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.rubeen.marktstand
@@ -104,4 +107,92 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.rubeen.marktstand.uitests
         TEST_TARGET_NAME: Marktstand
+        GENERATE_INFOPLIST_FILE: YES
+
+  # Läuft ohne iPhone: eigene Datenbank und eigener Abgleich (docs/sync.md).
+  MarktstandWatch:
+    type: application
+    platform: watchOS
+    sources:
+      - Watch
+      - path: App/ListText.swift
+      - path: App/Debug/SampleData.swift
+      - path: WatchWidget/OpenCount.swift
+    dependencies:
+      - package: Kit
+        product: MarktstandCore
+      - package: Kit
+        product: MarktstandStore
+      - package: Kit
+        product: MarktstandDesign
+      - target: MarktstandWatchWidget
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.rubeen.marktstand.watchkitapp
+        PRODUCT_NAME: MarktstandWatch
+        TARGETED_DEVICE_FAMILY: "4"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    info:
+      path: Watch/Info.plist
+      properties:
+        CFBundleDisplayName: Marktstand
+        CFBundleDevelopmentRegion: de
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        WKApplication: true
+        WKCompanionAppBundleIdentifier: dev.rubeen.marktstand
+        WKRunsIndependentlyOfCompanionApp: true
+        # CKSyncEngine braucht stille Pushes
+        UIBackgroundModes: [remote-notification]
+        ITSAppUsesNonExemptEncryption: false
+    entitlements:
+      path: Watch/MarktstandWatch.entitlements
+      properties:
+        aps-environment: development
+        com.apple.developer.icloud-services: [CloudKit]
+        com.apple.developer.icloud-container-identifiers:
+          - iCloud.dev.rubeen.marktstand
+        com.apple.security.application-groups:
+          - group.dev.rubeen.marktstand
+    scheme:
+      testTargets:
+        - MarktstandWatchUITests
+
+  # Zahl offener Artikel fürs Zifferblatt und den Smart Stack.
+  MarktstandWatchWidget:
+    type: app-extension
+    platform: watchOS
+    sources:
+      - WatchWidget
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.rubeen.marktstand.watchkitapp.widget
+        PRODUCT_NAME: MarktstandWatchWidget
+        TARGETED_DEVICE_FAMILY: "4"
+    info:
+      path: WatchWidget/Info.plist
+      properties:
+        CFBundleDisplayName: Marktstand
+        CFBundleDevelopmentRegion: de
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: WatchWidget/MarktstandWatchWidget.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.dev.rubeen.marktstand
+
+  MarktstandWatchUITests:
+    type: bundle.ui-testing
+    platform: watchOS
+    sources:
+      - WatchUITests
+    dependencies:
+      - target: MarktstandWatch
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.rubeen.marktstand.watchkitapp.uitests
+        TEST_TARGET_NAME: MarktstandWatch
         GENERATE_INFOPLIST_FILE: YES
