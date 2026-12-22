@@ -7,6 +7,8 @@ struct RootView: View {
     @Bindable var model: AppModel
     @AppStorage("currentList") private var currentID = ""
     @State private var lists: [ShoppingList] = []
+    /// Letzter Stand der Datenbank. `lists` behält beim Löschen der letzten Liste die alte, bis die neue da ist.
+    @State private var overview: ListOverview?
     @State private var showsLists = false
     @State private var generated: (listID: String, articles: GeneratedArticles)?
 
@@ -21,6 +23,9 @@ struct RootView: View {
             #endif
         }
         .task { await observeLists() }
+        .task(id: needsDefaultList) {
+            if needsDefaultList { model.perform { try model.store.ensureList(named: "Einkauf") } }
+        }
         .messageAlert(model, isCovered: showsLists)
     }
 
@@ -33,8 +38,16 @@ struct RootView: View {
                     ListsSheet(model: model, lists: lists, currentID: current.id) { currentID = $0 }
                 }
         } else {
-            Color(uiColor: .systemBackground).ignoresSafeArea()
+            ZStack {
+                Color(uiColor: .systemBackground).ignoresSafeArea()
+                if overview?.lists.isEmpty == true { ProgressView("Deine Listen kommen aus iCloud") }
+            }
         }
+    }
+
+    private var needsDefaultList: Bool {
+        guard let overview, overview.lists.isEmpty else { return false }
+        return overview.isFetched || model.canStartWithoutCloud
     }
 
     private var library: ArticleLibrary? {
@@ -53,11 +66,10 @@ struct RootView: View {
 
     private func observeLists() async {
         do {
-            for try await new in model.store.lists() {
-                if new.isEmpty {
-                    model.perform { try model.store.ensureList(named: "Einkauf") }
-                    continue
-                }
+            for try await overview in model.store.overview() {
+                self.overview = overview
+                let new = overview.lists
+                if new.isEmpty { continue }
                 // Wer gerade eine Einladung angenommen hat, will diese Liste sehen.
                 let joined = new.first { list in list.scope == .shared && !lists.contains { $0.id == list.id } }
                 if !lists.isEmpty, let joined { currentID = joined.id }

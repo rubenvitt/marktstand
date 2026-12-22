@@ -104,6 +104,8 @@ actor FakeCloud {
 
 struct Faults {
     var isOffline = false
+    /// `fetchChanges` kehrt ohne Fehler zurück, ohne etwas abzuholen.
+    var skipsFetch = false
     /// Läuft, nachdem der Stapel feststeht und bevor der Server ihn speichert.
     var duringSend: (@Sendable () async throws -> Void)?
     /// Der Server speichert, die Antwort kommt nie an.
@@ -160,6 +162,7 @@ actor FakeTransport: CloudTransport {
     }
 
     func fetch(_ scope: CloudScope) async throws {
+        if faults.skipsFetch { return }
         let user = try online()
         guard let engine = engines[scope] else { return }
         if faults.expiresToken, engine.token > 0 { throw CloudError.tokenExpired }

@@ -4,6 +4,9 @@ import MarktstandCore
 
 /// Gemerkte Preise nach `articleKey`. Eigene Tabelle, die weder Abgleich noch Jev und Claude lesen.
 extension ListStore {
+    /// `UserDefaults`: Preise anzeigen.
+    public static let showsPricesKey = "showsPrices"
+
     static func registerPriceMigration(_ migrator: inout DatabaseMigrator) {
         migrator.registerMigration("local-prices") { db in
             try db.create(table: "price") { t in

@@ -6,6 +6,7 @@ Befehle: siehe README. Vor jedem Commit mindestens `make kit-test`, bei App-Änd
 - `Kit/Sources/MarktstandCore`: Fachlogik (Zerlegen, Suche, Katalog, Kategorien, SVG-Prüfung, Merge). Nur Foundation.
 - `Kit/Sources/MarktstandStore`: SQLite (GRDB) und `CKSyncEngine`. Regeln in `docs/sync.md`.
 - `Kit/Sources/MarktstandDesign`: SwiftUI-Bausteine nach `docs/design/design-system.md`.
+- `Watch`, `WatchWidget`: App und Komplikation der Uhr. Eigene Datenbank, keine Schlüssel, erzeugt keine Bilder.
 - `App`: Bildschirme und Plattform-Anbindung. Das `.xcodeproj` entsteht aus `project.yml`.
 
 ## Regeln

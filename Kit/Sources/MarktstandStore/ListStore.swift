@@ -116,6 +116,7 @@ public final class ListStore: Sendable {
         registerArticleMigration(&migrator)
         registerSmartMigration(&migrator)
         registerPriceMigration(&migrator)
+        registerDefaultListMigration(&migrator)
         return migrator
     }()
 
@@ -271,7 +272,9 @@ public final class ListStore: Sendable {
         guard let accountID = try accountID(db, scope) else { return [] }
         var changes: [PendingChange] = []
         let lists = try ShoppingList.fetchAll(
-            db, sql: "SELECT * FROM list WHERE accountID = ? AND scope = ? ORDER BY rowid", arguments: [accountID, scope.rawValue])
+            db, sql: """
+                SELECT * FROM list WHERE accountID = ? AND scope = ? AND NOT (status = 'active' AND \(isUntouchedDefault)) ORDER BY rowid
+                """, arguments: [accountID, scope.rawValue])
         let differs = ItemState.columns.map { "\($0) IS NOT base_\($0)" }.joined(separator: " OR ")
         for list in lists {
             switch list.status {

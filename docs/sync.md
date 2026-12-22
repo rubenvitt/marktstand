@@ -165,6 +165,21 @@ Bei Abmeldung empfiehlt der Header, lokale Kontodaten zu löschen [B]. Ausblende
 - Beim Öffnen `fetchChanges`, nach dem Abhaken `sendChanges`. Hintergrundzeit ist knapp und nicht garantiert [B].
 - `UICloudSharingController` gibt es auf watchOS nicht [B]. Teilen und Verwalten bleiben auf dem iPhone. API-Schlüssel kommen nicht auf die Watch.
 
+Umgesetzt, Stand 22.12.2026:
+
+- `UIBackgroundModes: remote-notification` gilt auch auf watchOS, `WKBackgroundModes` kennt den Wert nicht [B, Doku].
+- `beginBackgroundTask` fehlt auf watchOS. Beim Verlassen hält `performExpiringActivity` die App für den letzten Abgleich wach.
+- Always-On zeigt die vorderste App üblicherweise zwei Minuten. Länger, bis zu einer Stunde, geht nur über Einstellungen → Allgemein → „Zurück zur Uhr“ [B, Doku]. `isFrontmostTimeoutExtended` ist seit watchOS 7 veraltet.
+- Die Komplikation öffnet die Datenbank nicht. Die App legt die Zahl in der App Group ab.
+
+## Standardliste „Einkauf“
+
+- **Bleibt lokal, bis sie benutzt wird** (`list.isDefault`). Artikel, Umbenennen oder Teilen machen sie zu einer normalen Liste. Erst dann entsteht eine Zone.
+- **Verschwindet unberührt**, sobald Listen aus iCloud eintreffen, in derselben Transaktion. Auch Abgehaktes und Gelöschtes zählt als Inhalt, eine solche Liste bleibt.
+- **„iCloud hat keine Listen“ gilt erst**, wenn beide Datenbanken dieses Kontos abgeholt sind. Meldet die Engine die Anmeldung erst während des Abholens, zählt dieser Lauf nicht.
+- **iPhone:** legt sie an, sobald das feststeht, der erste Abgleich scheitert, niemand angemeldet ist oder vier Sekunden vergangen sind.
+- **Watch:** legt nie von selbst an. Sie bietet es erst an, wenn der erste Abgleich durch ist oder niemand angemeldet ist.
+
 ## Kleinster Durchstich
 
 **Umfang:** Eine Ansicht mit einer Liste, Artikel hinzufügen, Menge ändern, abhaken, löschen, teilen. Dazu ein Protokoll der Sync-Ereignisse. Noch ohne Gestaltung, Widget und Watch.

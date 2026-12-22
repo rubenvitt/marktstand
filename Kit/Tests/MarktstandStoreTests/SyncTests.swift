@@ -18,9 +18,10 @@ struct Device {
     let sync: SyncCoordinator
     let clock = TestClock()
 
-    init(_ cloud: FakeCloud, user: String?) async throws {
+    init(_ cloud: FakeCloud, user: String?, isOffline: Bool = false) async throws {
         store = try ListStore()
         transport = FakeTransport(cloud: cloud, user: user)
+        await transport.set(\.isOffline, isOffline)
         sync = SyncCoordinator(
             store: store, transport: transport,
             now: { [clock] in Date(timeIntervalSince1970: clock.elapsed) }, uptime: { [clock] in clock.elapsed })
@@ -224,6 +225,22 @@ struct SyncTests {
         #expect(try pair.b.item("Milch").state.quantity == Quantity(5, "l"))
         #expect(try pair.a.item("Milch").notice == nil)
         try pair.expectSame()
+    }
+
+    @Test func secondSyncWaitsForTheRunningOne() async throws {
+        let pair = try await Pair()
+        try pair.a.check("Milch")
+        let (started, start) = AsyncStream<Void>.makeStream()
+        await pair.a.transport.set(\.duringSend) {
+            start.finish()
+            try await Task.sleep(for: .milliseconds(200))
+        }
+        async let first: Void = pair.a.sync.syncNow()
+        for await _ in started {}
+        try pair.a.add("Brot")
+        await pair.a.sync.syncNow()
+        #expect(try pair.a.isClean)
+        await first
     }
 
     @Test func lostResponseKeepsLaterEdit() async throws {

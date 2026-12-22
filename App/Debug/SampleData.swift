@@ -4,7 +4,7 @@ import MarktstandCore
 import MarktstandStore
 
 /// Eigene Datenbank und erfundene Einkäufe für UI-Tests und Bildschirmfotos.
-/// `-testStore <Name>` öffnet sie, `-resetStore YES` leert sie vorher, `-sample gross|dicht|leer|doppelt` füllt sie, `-samplePrices YES` ergänzt Preise.
+/// `-testStore <Name>` öffnet sie, `-resetStore YES` leert sie vorher, `-sample gross|dicht|leer|doppelt|listen` füllt sie, `-samplePrices YES` ergänzt Preise.
 enum SampleData {
     static func openTestStore() throws -> ListStore? {
         let defaults = UserDefaults.standard
@@ -12,7 +12,7 @@ enum SampleData {
         let directory = URL.applicationSupportDirectory.appending(path: "Test-\(name)")
         if defaults.bool(forKey: "resetStore") {
             try? FileManager.default.removeItem(at: directory)
-            defaults.removeObject(forKey: AppModel.showsPricesKey)
+            defaults.removeObject(forKey: ListStore.showsPricesKey)
         }
         let store = try ListStore(directory: directory)
         if let sample = defaults.string(forKey: "sample") { try fill(store, sample) }
@@ -59,6 +59,9 @@ enum SampleData {
         case "doppelt":
             try add(large)
             try store.addItem("Milch", quantity: Quantity(1, "l"), note: "laktosefrei", to: list)
+        case "listen":
+            try add(large)
+            try store.add(library.requests(for: "Blumenerde, 2 Glühbirnen"), to: store.createList(name: "Baumarkt").id)
         default: break
         }
     }

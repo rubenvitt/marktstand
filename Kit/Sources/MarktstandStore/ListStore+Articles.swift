@@ -69,6 +69,29 @@ extension ListStore {
         }.removeDuplicates().values(in: db)
     }
 
+    /// Katalog samt Artikelwissen dieses Geräts, neu mit jeder Änderung daran. Gebaut außerhalb des Hauptthreads.
+    /// Ist etwas nicht lesbar, kommt der bloße oder ein leerer Katalog.
+    public func libraries() -> AsyncStream<ArticleLibrary> {
+        AsyncStream { continuation in
+            let task = Task.detached(priority: .userInitiated) { [self] in
+                var base = ArticleLibrary(catalog: [])
+                do { base = ArticleLibrary(catalog: try Catalog.bundled().items) } catch { addLog("Katalog nicht lesbar", error: error) }
+                var isFirst = true
+                do {
+                    for try await data in articleData() {
+                        continuation.yield(base.updated(knownNames: data.knownNames, corrections: data.corrections, usage: data.usage))
+                        isFirst = false
+                    }
+                } catch {
+                    addLog("Artikelwissen nicht lesbar", error: error)
+                    if isFirst { continuation.yield(base) }
+                }
+                continuation.finish()
+            }
+            continuation.onTermination = { _ in task.cancel() }
+        }
+    }
+
     /// Offene Artikel je Liste.
     public func openCounts() -> AsyncValueObservation<[String: Int]> {
         ValueObservation.tracking { db in
@@ -81,22 +104,13 @@ extension ListStore {
 
     // MARK: - Listen
 
-    /// Es gibt immer eine Liste.
-    public func ensureList(named name: String) throws {
-        try db.write { db in
-            guard try Self.visibleLists(db).isEmpty else { return }
-            try ShoppingList(
-                accountID: try Self.accountID(db, .private),
-                zone: ZoneID(name: "list-\(UUID().uuidString)"), state: ListState(name: name)).insert(db)
-        }
-    }
-
     public func renameList(_ listID: String, to name: String) throws {
         try db.write { db in
             try Self.requireWritable(db, listID)
             guard var list = try ShoppingList.fetchOne(db, key: listID) else { throw StoreError.notFound }
             list.state = ListState(name: name, color: list.state.color).clamped
             try list.update(db)
+            try Self.keepDefaultList(db, listID)
         }
     }
 
