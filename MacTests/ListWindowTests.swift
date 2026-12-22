@@ -73,6 +73,7 @@ struct ListWindowTests {
         try await wait(forNames: [])
         undo.undo()
         try await wait(forNames: ["Milch"])
+        #expect(window.entries[0].items[0].state.note == "frisch")
     }
 
     @Test func droppingOnAnotherDepartmentCorrectsAndUndoes() async throws {

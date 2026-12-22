@@ -33,7 +33,11 @@ import SwiftUI
     private static func perform(_ command: String, _ value: String) async {
         switch command {
         case "wait": try? await Task.sleep(for: .milliseconds(Int(value) ?? 500))
-        case "type": for character in value { key(String(character), 0) }
+        case "type": 
+            for character in value {
+                key(String(character), 0)
+                try? await Task.sleep(for: .milliseconds(60))
+            }
         case "key":
             var parts = value.split(separator: "+").map(String.init)
             let (characters, code) = keys[parts.removeLast()] ?? (String(value.last!), 0)
@@ -53,10 +57,15 @@ import SwiftUI
             let toolbar = NSApp.windows.compactMap(\.toolbar).first { $0.items.count == 3 && $0.selectedItemIdentifier != nil }
             if let item = toolbar?.items[tab] { NSApp.sendAction(item.action!, to: item.target, from: item) }
         case "quick": QuickPanel.toggle()
-        case "menubar":
-            let button = NSApp.windows.lazy.compactMap { statusButton(in: $0.contentView) }.first
-            button?.performClick(nil)
-        case "windows": for window in NSApp.windows where window.isVisible { print("WINDOW", window.windowNumber, type(of: window), window.title, window.frame.size, "min", window.contentMinSize) }
+        case "menubar": NSApp.windows.lazy.compactMap { statusButton(in: $0.contentView) }.first?.performClick(nil)
+        // Inhalt der Menüleiste in einem gewöhnlichen Fenster.
+        case "menubarContent":
+            guard case .success(let model) = AppDelegate.model, let lists = AppDelegate.lists else { return }
+            let window = NSWindow(contentViewController: NSHostingController(rootView: QuickAdd(model: model, lists: lists, showsList: true)))
+            window.isReleasedWhenClosed = false
+            window.title = "Menüleiste"
+            window.makeKeyAndOrderFront(nil)
+        case "windows": for window in NSApp.windows where window.isVisible { print("WINDOW", window.windowNumber, type(of: window), window.title, window.frame.size, "min", window.contentMinSize, "Fokus", window.firstResponder.map { "\(type(of: $0))" } ?? "-", window.isKeyWindow) }
         // Über die Ausgabe statt in eine Datei: Den Container der App darf das Terminal nicht ohne Rückfrage lesen.
         case "shot":
             for window in NSApp.windows where window.isVisible && window.frame.width > 200 {
@@ -79,7 +88,7 @@ import SwiftUI
     ]
 
     private static func key(_ characters: String, _ code: UInt16, _ flags: NSEvent.ModifierFlags = []) {
-        guard let window = NSApp.keyWindow ?? NSApp.windows.first(where: { $0 is QuickPanel && $0.isVisible }) ?? main else { return }
+        guard let window = NSApp.keyWindow ?? NSApp.windows.first(where: { ($0 is QuickPanel || $0.title == "Menüleiste") && $0.isVisible }) ?? main else { return }
         for type in [NSEvent.EventType.keyDown, .keyUp] {
             guard let event = NSEvent.keyEvent(
                 with: type, location: .zero, modifierFlags: flags, timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,

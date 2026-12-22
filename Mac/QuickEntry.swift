@@ -11,10 +11,9 @@ final class EntryModel {
             guard text != oldValue else { return }
             highlighted = nil
             // Sofort, damit nach dem Hinzufügen kein alter Vorschlag stehen bleibt.
-            if text.isEmpty { (draft, selection) = (EntryDraft(), nil) }
+            if text.isEmpty { draft = EntryDraft() }
         }
     }
-    var selection: TextSelection?
     private(set) var draft = EntryDraft()
     /// Mit den Pfeiltasten gewählter Vorschlag.
     private(set) var highlighted: Int?
@@ -28,10 +27,22 @@ final class EntryModel {
         if let highlighted, highlighted >= draft.suggestions.count { self.highlighted = nil }
     }
 
-    /// Setzt die Schreibmarke ans Ende, sonst wählte AppKit beim Fokussieren alles aus und der nächste Buchstabe ersetzte den ersten.
+    /// Getippt, bevor das Feld den Fokus hatte.
+    @ObservationIgnored private var isAppended = false
+
     func append(_ characters: String) {
         text += characters
-        selection = TextSelection(insertionPoint: text.endIndex)
+        isAppended = true
+    }
+
+    /// Beim Fokussieren wählt AppKit alles aus, der nächste Buchstabe ersetzte also den ersten.
+    func moveCaretToEnd() {
+        guard isAppended else { return }
+        isAppended = false
+        DispatchQueue.main.async { [self] in
+            let editor = NSApp.windows.lazy.compactMap { $0.firstResponder as? NSTextView }.first { $0.string == self.text }
+            editor?.setSelectedRange(NSRange(location: text.utf16.count, length: 0))
+        }
     }
 
     func moveHighlight(by offset: Int) {
@@ -61,12 +72,13 @@ struct EntryField: View {
         HStack(spacing: 10) {
             Image(systemName: "plus").font(.system(size: 16, weight: .semibold)).accessibilityHidden(true)
             // Senkrecht, sonst machte das Feld aus einer eingefügten Liste eine einzige Zeile.
-            TextField("Was fehlt?", text: $entry.text, selection: $entry.selection, prompt: Text("Was fehlt? „2 l Milch, Eier, Brot“"), axis: .vertical)
+            TextField("Was fehlt?", text: $entry.text, prompt: Text("Was fehlt? „2 l Milch, Eier, Brot“"), axis: .vertical)
                 .textFieldStyle(.plain)
                 .font(.system(size: 17, weight: entry.text.isEmpty ? .regular : .medium))
                 .lineLimit(1...5)
                 .autocorrectionDisabled()
                 .focused(focus, equals: .entry)
+                .onChange(of: focus.wrappedValue) { if focus.wrappedValue == .entry { entry.moveCaretToEnd() } }
                 .onSubmit(submit)
                 .onKeyPress(.downArrow) { move(1) }
                 .onKeyPress(.upArrow) { move(-1) }

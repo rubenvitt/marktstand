@@ -31,6 +31,9 @@ final class ListWindow {
     var renaming: String?
 
     @ObservationIgnored weak var undoManager: UndoManager?
+    /// Zählt mit, weil `UndoManager` selbst nicht beobachtbar ist.
+    private var changes = 0
+    var canUndo: Bool { changes > 0 && undoManager?.canUndo == true }
     /// Speichert die unfertige Eingabe im Inspector. Muss vor Abhaken und Löschen laufen: Danach gespeichert, holte sie den Artikel zurück.
     @ObservationIgnored var openForm: (itemID: String, commit: () -> Void)?
     /// Rahmen der Kacheln für die Pfeiltasten. Ändern sich beim Scrollen und sollen nichts neu zeichnen.
@@ -54,6 +57,8 @@ final class ListWindow {
 
     func show(_ list: ShoppingList?) {
         let isOther = list?.id != self.list?.id
+        // Gehört noch zur bisherigen Liste.
+        if isOther { openForm?.commit() }
         self.list = list
         guard isOther else { return }
         (items, sections, openCount, selection, cursor, anchor) = (nil, [], 0, [], nil, nil)
@@ -185,6 +190,7 @@ final class ListWindow {
             }
         }
         undoManager.setActionName(name)
+        changes += 1
     }
 
     /// `true`, wenn alles gespeichert ist. Sonst bleibt die Eingabe stehen.
@@ -211,16 +217,23 @@ final class ListWindow {
 
     func check(_ entries: [ListEntry]) {
         guard !entries.isEmpty else { return }
-        openForm?.commit()
+        commitForm()
         change("Abhaken") { store, _ in try store.check(entries.flatMap(\.items)) }
         AccessibilityNotification.Announcement("\(names(entries)) abgehakt").post()
+    }
+
+    /// Ohne eigenen Schritt: Er landete im selben wie das Löschen, und Rückgängig nähme die Eingabe gleich mit zurück.
+    private func commitForm() {
+        undoManager?.disableUndoRegistration()
+        openForm?.commit()
+        undoManager?.enableUndoRegistration()
     }
 
     func delete(_ entries: [ListEntry]) { delete(entries.flatMap(\.items)) }
 
     func delete(_ items: [Item]) {
         guard !items.isEmpty else { return }
-        openForm?.commit()
+        commitForm()
         change("Löschen") { store, _ in try store.delete(items) }
     }
 

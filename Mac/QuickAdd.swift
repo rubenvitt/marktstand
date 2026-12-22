@@ -10,6 +10,8 @@ struct QuickAdd: View {
     var close: () -> Void = {}
     @State private var window: ListWindow
     @State private var listID: String?
+    /// Panel und Menüleiste haben keinen eigenen.
+    @State private var undoManager = UndoManager()
     @FocusState private var focus: ListWindow.Focus?
     @Environment(\.openWindow) private var openWindow
 
@@ -18,7 +20,10 @@ struct QuickAdd: View {
         self.lists = lists
         self.showsList = showsList
         self.close = close
-        _window = State(initialValue: ListWindow(model))
+        // Gleich mit Liste: In ein gesperrtes Feld ginge der Fokus nicht.
+        let window = ListWindow(model)
+        window.show(lists.list(nil))
+        _window = State(initialValue: window)
     }
 
     var body: some View {
@@ -30,6 +35,13 @@ struct QuickAdd: View {
                 .labelsHidden()
                 .fixedSize()
                 Spacer()
+                if window.canUndo {
+                    Button("Rückgängig", systemImage: "arrow.uturn.backward") { undoManager.undo() }
+                        .labelStyle(.iconOnly)
+                        .buttonStyle(.borderless)
+                        .keyboardShortcut("z")
+                        .help("Rückgängig")
+                }
                 Text(countText(window.openCount)).font(.callout).foregroundStyle(.secondary)
                 if showsList {
                     Button("Marktstand öffnen", systemImage: "macwindow") {
@@ -54,7 +66,11 @@ struct QuickAdd: View {
             }
         }
         .frame(width: showsList ? 340 : 540)
-        .onAppear { focus = .entry }
+        .onAppear {
+            window.undoManager = undoManager
+            // Im Schnellfenster erscheint die Ansicht, bevor sie im Fenster steckt. Sofort gesetzt, ginge der Fokus verloren.
+            DispatchQueue.main.async { focus = .entry }
+        }
         .onChange(of: lists.list(listID), initial: true) { window.show(lists.list(listID)) }
         .onChange(of: model.library?.version, initial: true) { window.updateLibrary() }
         .task(id: window.list?.id) {
