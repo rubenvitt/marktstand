@@ -9,6 +9,7 @@ struct ShoppingScreen: View {
     let list: ShoppingList
     let library: ArticleLibrary
     let trip: ShoppingTrip
+    let isWide: Bool
     /// Offenes und alles, was bei diesem Einkauf in den Korb kam.
     let items: [Item]
     let close: () -> Void
@@ -31,12 +32,14 @@ struct ShoppingScreen: View {
     }
 
     init(
-        model: AppModel, list: ShoppingList, library: ArticleLibrary, trip: ShoppingTrip, items: [Item], close: @escaping () -> Void
+        model: AppModel, list: ShoppingList, library: ArticleLibrary, trip: ShoppingTrip, isWide: Bool, items: [Item],
+        close: @escaping () -> Void
     ) {
         self.model = model
         self.list = list
         self.library = library
         self.trip = trip
+        self.isWide = isWide
         self.items = items
         self.close = close
         _settled = State(initialValue: Self.inCart(sections(of: items, library: library)))
@@ -52,6 +55,27 @@ struct ShoppingScreen: View {
         let inCart = Self.inCart(sections)
         let current = currentItem(
             in: sections.map { ($0.department, $0.entries.map(\.id).filter { !settled.contains($0) }) }, after: settledDepartment)
+        Group {
+            if isWide {
+                WideShopping(
+                    sections: sections, prices: model.visiblePrices, current: current,
+                    toggle: { toggle($0, in: $1, isCurrent: $2) }, close: close)
+                    .task(id: inCart) {
+                        guard inCart != settled else { return }
+                        try? await Task.sleep(for: Motion.settleDelay)
+                        guard !Task.isCancelled else { return }
+                        settle(inCart)
+                    }
+            } else {
+                bands(sections, entries, inCart: inCart, current: current)
+            }
+        }
+        .sensoryFeedback(Haptics.departmentDone, trigger: finished)
+        .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
+        .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
+    }
+
+    private func bands(_ sections: [ListSection], _ entries: [ListEntry], inCart: Set<String>, current: String?) -> some View {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(spacing: 0) {
@@ -86,9 +110,6 @@ struct ShoppingScreen: View {
                 settle(inCart, sections, proxy)
             }
         }
-        .sensoryFeedback(Haptics.departmentDone, trigger: finished)
-        .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
-        .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
     }
 
     @ViewBuilder private func band(_ section: ListSection, index: Int, isLast: Bool, current: String?) -> some View {
@@ -150,14 +171,20 @@ struct ShoppingScreen: View {
         }
     }
 
-    /// Lässt die nächste Ware wachsen und klappt Fertiges zu. Die angetippte Reihe bleibt dabei, wo sie ist.
-    private func settle(_ inCart: Set<String>, _ sections: [ListSection], _ proxy: ScrollViewProxy) {
+    @discardableResult
+    private func settle(_ inCart: Set<String>) -> (id: String, department: Department, isCurrent: Bool)? {
         let tap = lastTap
         withAnimation(Motion.layout(reduceMotion: reduceMotion)) {
             settled = inCart
             settledDepartment = tap?.department ?? settledDepartment
         }
         lastTap = nil
+        return tap
+    }
+
+    /// Lässt die nächste Ware wachsen und klappt Fertiges zu. Die angetippte Reihe bleibt dabei, wo sie ist.
+    private func settle(_ inCart: Set<String>, _ sections: [ListSection], _ proxy: ScrollViewProxy) {
+        let tap = settle(inCart)
         guard let tap, let frame = frames.rows[tap.isCurrent ? currentID(tap.id) : tap.id], let section = sections.first(where: { $0.department == tap.department })
         else { return }
         // Was nach dem Umbau an der Stelle des Fingers stehen soll: die Reihe selbst, der Streifen einer fertigen

@@ -51,7 +51,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.rubeen.marktstand
         PRODUCT_NAME: Marktstand
-        TARGETED_DEVICE_FAMILY: "1"
+        TARGETED_DEVICE_FAMILY: "1,2"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         ENABLE_PREVIEWS: YES
@@ -76,6 +76,19 @@ targets:
         UILaunchScreen: {}
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        # Je Fenster eine Liste, nur auf dem iPad
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: true
+        # Artikel ziehen, siehe App/Wide/MarketDrop.swift
+        UTExportedTypeDeclarations:
+          - UTTypeIdentifier: dev.rubeen.marktstand.entry
+            UTTypeDescription: Artikel aus Marktstand
+            UTTypeConformsTo: [public.data]
     entitlements:
       path: App/Marktstand.entitlements
       properties:
@@ -107,7 +120,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.rubeen.marktstand.widgets
-        TARGETED_DEVICE_FAMILY: "1"
+        TARGETED_DEVICE_FAMILY: "1,2"
         SKIP_INSTALL: YES
     info:
       path: Widgets/Info.plist

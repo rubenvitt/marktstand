@@ -10,7 +10,8 @@ struct ItemEditor: View {
     let entry: ListEntry
     let delete: ([Item]) -> Void
 
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.dismiss) private var dismissSheet
+    @Environment(\.inspectorLink) private var inspector
     @State private var selected: Item?
     @State private var asksForQuantity = false
 
@@ -30,6 +31,8 @@ struct ItemEditor: View {
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
     }
+
+    private func dismiss() { if let inspector { inspector.close() } else { dismissSheet() } }
 
     /// Mehrere Personen haben denselben Artikel eingetragen. Zusammengelegt wird nur auf Wunsch.
     private var duplicates: some View {
@@ -81,10 +84,13 @@ struct ItemEditor: View {
 private struct ItemForm: View {
     let model: AppModel
     let library: ArticleLibrary
-    let item: Item
     let delete: () -> Void
 
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.dismiss) private var dismissSheet
+    @Environment(\.inspectorLink) private var inspector
+    @Environment(\.scenePhase) private var scenePhase
+    /// Zuletzt gespeicherter Stand. Nur was davon abweicht, wird geschrieben.
+    @State private var item: Item
     @State private var name: String
     @State private var amount: String
     @State private var unit: String?
@@ -97,7 +103,7 @@ private struct ItemForm: View {
     init(model: AppModel, library: ArticleLibrary, item: Item, delete: @escaping () -> Void) {
         self.model = model
         self.library = library
-        self.item = item
+        _item = State(initialValue: item)
         self.delete = delete
         _name = State(initialValue: item.state.name)
         _amount = State(initialValue: item.state.quantity.map { Quantity($0.amount).text } ?? "")
@@ -203,8 +209,27 @@ private struct ItemForm: View {
         }
         .onDisappear {
             if price.isTouched { model.perform { try model.store.setPrice(price.price, for: edited.name) } }
-            guard !isDeleted, edited != item.state else { return }
-            model.perform { try model.store.update(item, to: edited) }
+            save()
+        }
+        // Der Inspector steht neben der Liste: Dort soll jede Änderung gleich zu sehen sein. Ein halb getippter Name
+        // wartet bis zum Schließen, sonst suchte die App für jeden Buchstaben ein Bild.
+        .task(id: edited) {
+            guard inspector != nil, !isRenamed else { return }
+            try? await Task.sleep(for: .milliseconds(400))
+            if !Task.isCancelled { save() }
+        }
+        .onChange(of: scenePhase) { if inspector != nil, scenePhase != .active { save() } }
+        .onAppear { inspector?.commit = save }
+    }
+
+    private func dismiss() { if let inspector { inspector.close() } else { dismissSheet() } }
+
+    private func save() {
+        let state = edited
+        guard !isDeleted, state != item.state else { return }
+        model.perform {
+            try model.store.update(item, to: state)
+            item.state = state
         }
     }
 
