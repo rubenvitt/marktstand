@@ -15,6 +15,9 @@ public struct ArticleIndex: Sendable {
 
     private let entries: [Entry]
     private let itemsByKey: [String: CatalogItem]
+    /// Abteilung je Name ohne Leerzeichen: „Toiletten Papier“ und „Toilettenpapier“ sind für die Regeln gleich.
+    let departmentsByWord: [String: Department]
+    let departmentsBySound: [String: Department]
 
     public init(_ items: [CatalogItem]) {
         entries = items.map { item in
@@ -29,6 +32,9 @@ public struct ArticleIndex: Sendable {
             }
         }
         itemsByKey = byKey
+        departmentsByWord = Dictionary(
+            byKey.map { ($0.key.replacingOccurrences(of: " ", with: ""), $0.value.department) }, uniquingKeysWith: { first, _ in first })
+        departmentsBySound = MarktstandCore.departmentsBySound(departmentsByWord)
     }
 
     /// Genauer Treffer auf Name, Plural oder Synonym.
@@ -85,38 +91,11 @@ public struct ArticleIndex: Sendable {
 
     private static func isTypo(_ query: [UInt8], in term: [UInt8], allowedEdits: Int, rows: inout [[Int]]) -> Bool {
         for start in term.indices where start == 0 || term[start - 1] == space {
-            if isWithin(allowedEdits, query, prefixOf: term[start...].prefix(query.count + allowedEdits), rows: &rows) {
+            if isWithin(allowedEdits, query[...], of: term[start...].prefix(query.count + allowedEdits), wholeWord: false, rows: &rows) {
                 return true
             }
         }
         return false
-    }
-
-    /// Abstand zu irgendeinem Anfang des Worts, denn beim Tippen fehlt das Ende noch.
-    /// Vertauschte Nachbarn zählen als ein Fehler. `rows` wird wiederverwendet, sonst dominiert das Anlegen die Suche.
-    private static func isWithin(
-        _ allowedEdits: Int, _ query: [UInt8], prefixOf word: ArraySlice<UInt8>, rows: inout [[Int]]
-    ) -> Bool {
-        guard word.count + allowedEdits >= query.count else { return false }
-        let first = word.startIndex
-        for j in 0...word.count { rows[0][j] = j }
-        for i in 1...query.count {
-            let (current, previous, beforePrevious) = (i % 3, (i + 2) % 3, (i + 1) % 3)
-            rows[current][0] = i
-            var best = i
-            for j in 0..<word.count {
-                let (letter, expected) = (query[i - 1], word[first + j])
-                var cost = min(
-                    rows[previous][j + 1] + 1, rows[current][j] + 1, rows[previous][j] + (letter == expected ? 0 : 1))
-                if i > 1, j > 0, letter == word[first + j - 1], query[i - 2] == expected {
-                    cost = min(cost, rows[beforePrevious][j - 1] + 1)
-                }
-                rows[current][j + 1] = cost
-                best = min(best, cost)
-            }
-            if best > allowedEdits { return false }
-        }
-        return true
     }
 }
 
@@ -127,4 +106,31 @@ private func searchBytes(_ text: String) -> [UInt8] {
     var key = articleKey(for: text)
     for (umlaut, vowel) in [("ae", "a"), ("oe", "o"), ("ue", "u")] { key = key.replacingOccurrences(of: umlaut, with: vowel) }
     return Array(key.utf8)
+}
+
+/// Abstand zum ganzen Wort oder zu irgendeinem Anfang davon, denn beim Tippen fehlt das Ende noch.
+/// Vertauschte Nachbarn zählen als ein Fehler. `rows` wird wiederverwendet, sonst dominiert das Anlegen die Suche.
+func isWithin(
+    _ allowedEdits: Int, _ query: ArraySlice<UInt8>, of word: ArraySlice<UInt8>, wholeWord: Bool, rows: inout [[Int]]
+) -> Bool {
+    guard word.count + allowedEdits >= query.count else { return false }
+    let (first, queryFirst) = (word.startIndex, query.startIndex)
+    for j in 0...word.count { rows[0][j] = j }
+    for i in 1...query.count {
+        let (current, previous, beforePrevious) = (i % 3, (i + 2) % 3, (i + 1) % 3)
+        rows[current][0] = i
+        var best = i
+        for j in 0..<word.count {
+            let (letter, expected) = (query[queryFirst + i - 1], word[first + j])
+            var cost = min(
+                rows[previous][j + 1] + 1, rows[current][j] + 1, rows[previous][j] + (letter == expected ? 0 : 1))
+            if i > 1, j > 0, letter == word[first + j - 1], query[queryFirst + i - 2] == expected {
+                cost = min(cost, rows[beforePrevious][j - 1] + 1)
+            }
+            rows[current][j + 1] = cost
+            best = min(best, cost)
+        }
+        if best > allowedEdits { return false }
+    }
+    return !wholeWord || rows[query.count % 3][word.count] <= allowedEdits
 }
