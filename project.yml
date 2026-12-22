@@ -9,6 +9,7 @@ options:
     # Liquid Glass gibt es ab 26; watchOS 27 schlösse ältere Uhren aus (docs/sync.md).
     iOS: "26.0"
     watchOS: "26.0"
+    macOS: "26.0"
   createIntermediateGroups: true
   generateEmptyDirectories: true
 
@@ -238,4 +239,92 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.rubeen.marktstand.watchkitapp.uitests
         TEST_TARGET_NAME: MarktstandWatch
+        GENERATE_INFOPLIST_FILE: YES
+
+  # Eigenständige Mac-App, gleiche Bundle-ID wie auf dem iPhone. Ohne App Group, weil es am Mac keine Widgets gibt (docs/mac.md).
+  MarktstandMac:
+    type: application
+    platform: macOS
+    sources:
+      - path: Mac
+        excludes: ["*.entitlements", Info.plist]
+      - App/AppModel.swift
+      - App/ListText.swift
+      - App/MessageAlert.swift
+      - App/Platform.swift
+      - App/PriceFields.swift
+      - App/Signposts.swift
+      - App/Settings
+      - App/Debug/SampleData.swift
+      - App/Intents
+      - Shared
+    dependencies:
+      - package: Kit
+        product: MarktstandCore
+      - package: Kit
+        product: MarktstandStore
+      - package: Kit
+        product: MarktstandDesign
+    settings:
+      base:
+        # `make mac-build` hängt „.local“ an und nimmt Local.entitlements: So bleibt der Container der echten App unberührt.
+        MAC_ID_SUFFIX: ""
+        MAC_ENTITLEMENTS: Mac/MarktstandMac.entitlements
+        PRODUCT_BUNDLE_IDENTIFIER: dev.rubeen.marktstand$(MAC_ID_SUFFIX)
+        CODE_SIGN_ENTITLEMENTS: $(MAC_ENTITLEMENTS)
+        PRODUCT_NAME: Marktstand
+        ENABLE_HARDENED_RUNTIME: YES
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        ENABLE_PREVIEWS: YES
+    info:
+      path: Mac/Info.plist
+      properties:
+        CFBundleDisplayName: Marktstand
+        CFBundleDevelopmentRegion: de
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSApplicationCategoryType: public.app-category.lifestyle
+        # Annahme von iCloud-Einladungen
+        CKSharingSupported: true
+        ITSAppUsesNonExemptEncryption: false
+        INAlternativeAppNames:
+          - INAlternativeAppName: Einkaufsliste
+        # Gezogene Artikel. Getrennt von Text, sonst legte ein Artikel sich beim Loslassen noch einmal an.
+        UTExportedTypeDeclarations:
+          - UTTypeIdentifier: dev.rubeen.marktstand.entries
+            UTTypeDescription: Artikel von Marktstand
+            UTTypeConformsTo: [public.data]
+    scheme:
+      testTargets:
+        - MarktstandMacTests
+
+  # Ohne Host: Die Tests starten die App nie und öffnen keine echte Datenbank.
+  MarktstandMacTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - MacTests
+      - path: Mac
+        excludes: ["*.entitlements", Info.plist, Resources, MarktstandMacApp.swift]
+      - App/AppModel.swift
+      - App/ListText.swift
+      - App/MessageAlert.swift
+      - App/Platform.swift
+      - App/PriceFields.swift
+      - App/Signposts.swift
+      - App/Settings
+      - App/Debug/SampleData.swift
+      - App/Intents
+      - Shared
+    dependencies:
+      - package: Kit
+        product: MarktstandCore
+      - package: Kit
+        product: MarktstandStore
+      - package: Kit
+        product: MarktstandDesign
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.rubeen.marktstand.mactests
         GENERATE_INFOPLIST_FILE: YES

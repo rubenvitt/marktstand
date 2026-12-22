@@ -1,0 +1,16 @@
+{
+  "fill" : { "solid" : "srgb:0.64706,0.81569,0.45098,1.00000" },
+  "groups" : [
+    {
+      "layers" : [ { "image-name" : "tomaten.svg", "name" : "tomaten" } ],
+      "shadow" : { "kind" : "neutral", "opacity" : 0.4 },
+      "translucency" : { "enabled" : false, "value" : 0.5 }
+    },
+    {
+      "layers" : [ { "image-name" : "stand.svg", "name" : "stand", "glass" : false } ],
+      "shadow" : { "kind" : "none", "opacity" : 0 },
+      "translucency" : { "enabled" : false, "value" : 0.5 }
+    }
+  ],
+  "supported-platforms" : { "squares" : [ "macOS" ] }
+}

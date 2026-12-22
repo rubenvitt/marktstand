@@ -31,9 +31,10 @@ final class AppModel {
     /// Das ist auch zu früh harmlos, siehe `ListStore.ensureList`.
     private(set) var canStartWithoutCloud = false
 
-    init() throws {
+    /// Mit eigenem `store` nur in Tests.
+    init(store testStore: ListStore? = nil) throws {
         #if DEBUG
-        store = try SampleData.openTestStore() ?? Platform.openStore()
+        store = try testStore ?? SampleData.openTestStore() ?? Platform.openStore()
         #else
         store = try Platform.openStore()
         #endif
