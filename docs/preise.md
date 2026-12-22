@@ -27,10 +27,10 @@ Zwei GET-Anfragen an REWE, User-Agent `price-research/0.1`: `shop.rewe.de/robots
 - `?search=` am Produkt-Endpunkt fällt wohl unter die robots-Regel.
 - Rechtliches Risiko bei reinem Eigengebrauch wohl geringer; Datenbankrechte wären zu prüfen, auch bei der CSV.
 
-## Vorschlag Version 1: gemerkte Preise
-1. Schalter „Preise anzeigen“, standardmäßig aus. Kein Netzabruf.
-2. Am Eintrag optional Preis, Packungsgröße und Produktname eingeben. Gespeichert je normalisiertem Artikelnamen („milch“) mit Datum; der letzte Wert gilt als übliches Produkt. Nicht automatisch das günstigste nehmen, sonst mischen sich Bio-, H- und Frischmilch.
-3. „Milch 2 l“ bei 1,35 € je 1 l: aufrunden(2 ÷ 1) = 2 Packungen, **ca. 2,70 €**. Ohne Menge gilt eine Packung. Lose Ware mit Kilopreis anteilig rechnen. Passt die Einheit nicht, keinen Preis zeigen.
-4. Anzeige: „ca. 2,70 € · gemerkt am 3.12.“, ab 60 Tagen grau mit „alt“ (Vorschlagswert). Summe: „ca. 23 €, 4 Artikel ohne Preis“. Nie „aktueller REWE-Preis“.
+## Version 1: gemerkte Preise
+1. Schalter „Preise anzeigen“ in den Einstellungen, anfangs an. Aus heißt: nirgends ein Preis, die Daten bleiben. Kein Netzabruf.
+2. Im Artikelblatt Preis, Packung und Datum. Gespeichert je `articleKey` in der eigenen Tabelle `price`, nur auf dem Gerät, nicht in iCloud und nicht an Jev oder Claude. Der letzte Preis gilt, ohne Verlauf.
+3. „Milch 2 l“ bei 1,35 € je 1 l: aufrunden(2 ÷ 1) = 2 Packungen, **ca. 2,70 €**. Ohne Menge gilt eine Packung, mehrere Einträge desselben Artikels zählen zusammen. Auch lose Ware wird aufgerundet; wer es genauer will, trägt den Preis für 100 g ein. Passt die Einheit nicht, gilt der Artikel als ohne Preis.
+4. Summe der offenen Artikel: „zusammen ca. 23,40 €“ oder „ca. 23,40 € für 14 von 18“. Älter als 60 Tage: „3 Monate alt“ unter dem Preis. In der dichten Stufe steht das nur im Artikelblatt, VoiceOver nennt es immer. Nie „aktueller REWE-Preis“.
 
 **Später:** eigene REWE-eBons (PDF) lokal importieren, also echte Preise des eigenen Markts ([Parser als Beleg](https://github.com/webD97/rewe-ebon-parser), nicht getestet). Automatische Preise erst mit Erlaubnis von REWE.

@@ -34,7 +34,7 @@ Ab AX1 gelten die Systemgrößen direkt, alles schmal, eine Ware je Reihe: Name 
 
 ## Maße und Schnitt
 Rand 20, Spalten bei x = 20 und 214. Dicht: Reihe 58 (Einkaufen 64), Bild 60 auf gemeinsamer Standlinie, Text 60 rechts vom Spaltenanfang. Leiste 54 hoch, 30 über dem Rand. Ziele im Einkaufsmodus ≥ 60, Haken 88.
-Flächenschnitt: 16 pt Gefälle auf volle Breite (2,3°), Richtung wechselt je Abteilung, Fläche läuft 30 pt unter die nächste. Zwei Einzelwaren teilen sich bei „Zuletzt gekauft“ eine Reihe mit steilem Schnitt. Keine Rahmen oder Schatten. Langer Name in dicht: bis 85 % verkleinern, sonst ganze Reihe. Preis dort nur je Abteilung und gesamt.
+Flächenschnitt: 16 pt Gefälle auf volle Breite (2,3°), Richtung wechselt je Abteilung, Fläche läuft 30 pt unter die nächste. Zwei Einzelwaren teilen sich bei „Zuletzt gekauft“ eine Reihe mit steilem Schnitt. Keine Rahmen oder Schatten. Langer Name in dicht: bis 85 % verkleinern, sonst ganze Reihe. Preis dort nur je Abteilung und gesamt. Die Gesamtsumme steht auch ab AX1 im Kopf, die der Abteilung nicht.
 
 ## Groß oder dicht
 Groß bei höchstens 8 offenen Artikeln, dicht ab 9; zurück zu groß erst ab 6. Entschieden wird nur beim Öffnen der Liste, nie durch Hinzufügen, Abhaken oder iCloud. Einzige Ausnahme: War die Liste beim Öffnen leer, fällt die Stufe einmal beim ersten Schließen der Eingabe. Neues kommt ans Ende seiner Abteilung. In groß behält Einzelware bis zum nächsten Öffnen ihre volle Reihe, Neues steht darunter; in dicht steht Einzelware immer links. Der Einkaufsmodus behält die Stufe vom Start.
