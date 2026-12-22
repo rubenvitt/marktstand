@@ -6,6 +6,7 @@ Braucht iOS 26, für die Uhr watchOS 26, und Xcode 27. Projektdatei erzeugen: `b
 
 - `make kit-test` prüft die Logik ohne Simulator
 - `make test` prüft alles im Simulator, auch den Abnahmeablauf (`AppUITests`)
+- `make test DESTINATION="platform=iOS Simulator,name=<iPad>"` prüft das breite Layout (`WideTests`), auf dem iPhone werden diese Tests übersprungen
 - `make watch-test` prüft die Watch-App, braucht einen angelegten Simulator „Apple Watch …“ (Laufzeit: `xcodebuild -downloadPlatform watchOS`)
 - `testTypingPerformance` in `AppUITests` misst Tippen und Suche über Signposts, aussagekräftig nur auf einem Gerät
 - `make device DEVICE=<Name>` baut signiert und installiert auf einem angeschlossenen iPhone

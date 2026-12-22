@@ -57,7 +57,8 @@ Abhaken: Ware fällt 24 pt und verblasst (0,25 s), Loch bleibt, dann wächst die
 - **Glas** nur für Seitenleiste, Symbolleiste und Eingabeleiste (höchstens 640 pt, mittig). Vorschläge und „Zuletzt gekauft“ öffnen sich als Tafel darüber, der Stand bleibt sichtbar. Beim Tippen tritt zurück, was nicht passt (35 %).
 - **Inspector statt Blatt:** speichert jede Änderung nach 0,4 s, einen neuen Namen erst beim Schließen. Er blendet die Seitenleiste aus.
 - **Auswahl** ist Fläche (16 %) und Rahmen 2 pt in Textfarbe. Unter dem Zeiger 8 % und eine runde Taste zum Abhaken.
-- **Einkaufen:** Der nächste Artikel steht fest mit Haken von 120 pt, quer links, hoch oben. Daneben der ganze Stand, der nächste ist umrandet. Nichts klappt zu oder wandert, fertige Stände tragen einen Haken.
+- **Einkaufen:** Der nächste Artikel steht fest mit Haken von 120 pt, quer links, hoch oben. Daneben der ganze Stand, der nächste ist umrandet. Spalten sind hier mindestens 235 statt 205 pt breit, weil vor der Menge der Kreis steht. Nichts klappt zu oder wandert, fertige Stände tragen einen Haken.
 - **Schmal:** Unter der regulären Breite gilt die iPhone-Ansicht samt Blättern. Eingabe und Auswahl bleiben dabei erhalten.
 - **Ab AX1:** eine Abteilung je Reihe, eine oder zwei Spalten ab 460 pt.
 - **Tastatur:** ⌘N neuer Artikel, ⌘F suchen, ⇧⌘E einkaufen, ⌘Y zuletzt gekauft, ⌥⌘↓ und ⌥⌘↑ wählen, ⌘K abhaken und weiter, ⇧⌘K von der Liste, ⌘Z zurück, ⌘1 bis ⌘9 Liste, ⇧⌘N neue Liste, ⌥⌘N neues Fenster, ⌘. schließt (auf dem Mac auch Esc).
+- **Bilder:** `docs/design/app/ipad-*.png`, erzeugt von `WideScreenshots`.

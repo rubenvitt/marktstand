@@ -64,7 +64,7 @@ struct WideShopping: View {
         // Abgehaktes zählt mit: So bleibt die Aufteilung während des ganzen Einkaufs dieselbe.
         let plan = MarketPlan(
             sections.map { ($0.department, $0.entries.count) }, in: size, textScale: textScale,
-            isAccessibilitySize: dynamicTypeSize.isAccessibilitySize)
+            isAccessibilitySize: dynamicTypeSize.isAccessibilitySize, denseWidth: 235)
         return ScrollViewReader { proxy in
             ScrollView {
                 MarketBoard(

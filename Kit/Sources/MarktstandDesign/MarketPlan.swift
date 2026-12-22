@@ -27,8 +27,9 @@ public struct MarketPlan: Equatable, Sendable {
 
     /// - Parameters:
     ///   - textScale: Wuchs der Schrift gegenüber der Standardgröße.
+    ///   - denseWidth: Schmalste Spalte der dichten Stufe. Beim Einkaufen breiter, weil vor der Menge noch der Kreis steht.
     ///   - isAccessibilitySize: Ab AX1 bekommt jede Abteilung ihre eigene Reihe.
-    public init(_ counts: [(department: Department, count: Int)], in size: CGSize, textScale: CGFloat = 1, isAccessibilitySize: Bool = false) {
+    public init(_ counts: [(department: Department, count: Int)], in size: CGSize, textScale: CGFloat = 1, isAccessibilitySize: Bool = false, denseWidth: CGFloat = 205) {
         guard !counts.isEmpty, size.width > 0 else { return }
         if isAccessibilitySize {
             columns = max(1, Int(size.width / 460))
@@ -49,11 +50,11 @@ public struct MarketPlan: Equatable, Sendable {
             }
         }
         for scale in stride(from: CGFloat(1.5), through: 1, by: -0.1) {
-            let columns = columnRange(narrowest: 205 * scale).upperBound
+            let columns = columnRange(narrowest: denseWidth * scale).upperBound
             if fill(Self.rows(counts, columns: columns, line: 66 * scale * textScale), columns: columns, scale: scale, height: size.height) { return }
         }
         // Passt nicht ins Fenster: Dann wird gescrollt.
-        columns = columnRange(narrowest: 205).upperBound
+        columns = columnRange(narrowest: denseWidth).upperBound
         rows = Self.rows(counts, columns: columns, line: 66 * textScale).rows
     }
 
