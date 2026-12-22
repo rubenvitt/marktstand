@@ -96,7 +96,7 @@
   {"input": "katzenfutter nass", "department": "pet"},
   {"input": "hundetrockenfutter 3kg", "department": "pet"},
   {"input": "katzenklumpstreu", "department": "pet"},
-  {"input": "AA batterien 4 stück", "department": "other"},
+  {"input": "AA batterien 4 stück", "department": "household"},
   {"input": "1 bund tulpen", "department": "other"},
   {"input": "fernsehzeitschrift", "department": "other"}
 ]

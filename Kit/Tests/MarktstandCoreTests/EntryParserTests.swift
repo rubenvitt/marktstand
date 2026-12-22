@@ -13,6 +13,7 @@ struct EntryParserTests {
         ("2 l 3,5 % Milch", "3,5 % Milch", "2", "l"), ("7 Up 1,5 l", "7 Up", "1.5", "l"),
         ("1 kg Mehl 405", "Mehl 405", "1", "kg"), ("2 STÜCK Butter", "Butter", "2", "Stück"),
         ("0,125 l Sahne", "Sahne", "0.125", "l"),
+        ("1/2 l Sahne", "Sahne", "0.5", "l"), ("½ l Sahne", "Sahne", "0.5", "l"), ("Sahne ¼l", "Sahne", "0.25", "l"),
     ])
     func amountWithUnit(text: String, name: String, amount: String, unit: String) {
         #expect(parseEntries(text) == [ParsedEntry(name: name, quantity: Quantity(decimal(amount), unit))])
@@ -28,8 +29,8 @@ struct EntryParserTests {
 
     @Test(arguments: [
         "Milch", "7 Up", "7 up zero", "Mehl 405", "2 l", "500g", "500 g", "42", "3,5 % Milch", "100% Saft", "8x4 Deo", "WD-40",
-        "Windeln Größe 4", "1.000 g Mehl", "0 Cola", "0 l Cola", "1000 Blatt Papier", "6 x 1,5 l Wasser", "6 Cola 1,5 l",
-        "Salz und Pfeffer Chips", "Milch und Butter", "Ei(er)", "(laktosefrei)", "1/2 l Sahne", "٣ Eier", "٣ l Milch", "🥛",
+        "Windeln Größe 4", "1.000 g Mehl", "0 Cola", "0 l Cola", "1000 Blatt Papier", "6 Cola 1,5 l",
+        "Salz und Pfeffer Chips", "Milch und Butter", "Ei(er)", "(laktosefrei)", "1/0 l Sahne", "1 1/2 l Sahne", "1½ l Sahne", "2 x 6 x 1,5 l Wasser", "8x4 Deo Spray", "٣ Eier", "٣ l Milch", "🥛",
     ])
     func doubtfulTextStaysWhole(text: String) {
         #expect(parseEntries(text) == [ParsedEntry(name: text)])
@@ -50,6 +51,12 @@ struct EntryParserTests {
         #expect(parseEntries("2 l Milch (laktosefrei)") == [ParsedEntry(name: "Milch", quantity: Quantity(2, "l"), note: "laktosefrei")])
         #expect(parseEntries("Käse (jung) 200 g (am Stück)")
             == [ParsedEntry(name: "Käse", quantity: Quantity(200, "g"), note: "jung, am Stück")])
+    }
+
+    @Test(arguments: ["6 x 1,5 l Wasser", "6x1,5l Wasser", "6 × 1.5 L Wasser"])
+    func multipack(text: String) {
+        #expect(parseEntries(text) == [ParsedEntry(name: "Wasser", quantity: Quantity(6), note: "je 1,5 l")])
+        #expect(parseEntries(text + " (still)")[0].note == "je 1,5 l, still")
     }
 
     @Test func andSplitsOnlyKnownArticles() {

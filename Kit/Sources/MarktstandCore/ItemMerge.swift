@@ -38,8 +38,12 @@ public struct ItemState: Hashable, Sendable {
 
     public mutating func check() { checkedRound = round }
     public mutating func delete() { deletedRound = round }
-    /// Bleibt an der Obergrenze geschlossen (nur durch Manipulation erreichbar), dann hilft nur ein neuer Artikel.
-    public mutating func reopen() { if !isOpen { raiseRound() } }
+    /// `false` heißt: Die Obergrenze ist erreicht (nur durch Manipulation möglich), dann hilft nur ein neuer Artikel.
+    @discardableResult
+    public mutating func reopen() -> Bool {
+        if !isOpen { raiseRound() }
+        return isOpen
+    }
 
     /// Höhere Zähler vom Server gelten als manipuliert.
     public static let maxRound = 1_000_000_000
@@ -74,6 +78,8 @@ public enum MergeNotice: Hashable, Sendable {
     case category(other: Department?)
     /// Nur wenn beide Notizen zusammen zu lang wären, sonst stehen beide Texte im Artikel.
     case note(other: String)
+    /// Abgehakt, während die andere Seite diese Menge eingetragen hat.
+    case checkedDespiteNewQuantity(Quantity?)
     /// „wurde gelöscht und gleichzeitig geändert“
     case keptDespiteDeletion
 }
@@ -134,6 +140,17 @@ public func mergeItem(base: ItemState, local: ItemState, server: ItemState) -> (
        deleted(local) && !deleted(server) && edited(server) || deleted(server) && !deleted(local) && edited(local) {
         merged.raiseRound()
         if merged.isVisible { notices.append(.keptDespiteDeletion) }
+    }
+    // Beide haben unabhängig zurückgeholt und dieselbe Nummer vergeben: Ein Haken gilt nur dem eigenen Wunsch.
+    if !merged.isOpen, local.round > base.round, server.round > base.round, local.isOpen || server.isOpen {
+        merged.raiseRound()
+    }
+    if merged.isVisible, !merged.isOpen {
+        for (checker, editor) in [(local, server), (server, local)]
+        where checker.checkedRound > base.checkedRound && editor.checkedRound <= base.checkedRound
+            && editor.quantity != base.quantity && editor.quantity != checker.quantity {
+            notices.append(.checkedDespiteNewQuantity(editor.quantity))
+        }
     }
     return (merged, notices)
 }
