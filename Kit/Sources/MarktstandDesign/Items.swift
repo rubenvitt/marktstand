@@ -170,7 +170,10 @@ public struct DenseItem: View {
                         .padding(.bottom, 4)
                     VStack(alignment: .leading, spacing: 1) {
                         FittingName(name: item.name, role: .nameDense, isStruck: item.state == .inCart)
-                        SecondLine(item: item, role: .quantityDense).frame(minHeight: 22)
+                        SecondLine(item: item, role: .quantityDense)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
+                            .frame(minHeight: 22)
                     }
                     .padding(.bottom, 5)
                 }

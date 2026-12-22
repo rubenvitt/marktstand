@@ -101,6 +101,7 @@ struct FittingName: View {
             .strikethrough(isStruck)
             .typeRole(role, scale: scale)
             .fixedSize(horizontal: false, vertical: true)
+            .accessibilityLabel(name)
     }
 }
 
