@@ -626,11 +626,16 @@ extension CloudScope {
 extension MergeNotice {
     var text: String {
         switch self {
-        case .quantity(let other): "Andere Menge: \(other.map { "\($0.amount) \($0.unit ?? "")".trimmingCharacters(in: .whitespaces) } ?? "keine")"
+        case .quantity(let other): "Andere Menge: \(Self.text(other))"
+        case .checkedDespiteNewQuantity(let other): "Abgehakt, aber jemand hat die Menge geändert: \(Self.text(other))"
         case .name(let other): "Anderer Name: \(other)"
         case .category(let other): "Andere Abteilung: \(other?.title ?? "keine")"
         case .note(let other): "Andere Notiz: \(other)"
         case .keptDespiteDeletion: "Wurde gelöscht und gleichzeitig geändert"
         }
+    }
+
+    private static func text(_ quantity: Quantity?) -> String {
+        quantity.map { [$0.amount.description, $0.unit].compactMap(\.self).joined(separator: " ") } ?? "keine"
     }
 }

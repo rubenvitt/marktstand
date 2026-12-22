@@ -173,9 +173,7 @@ public final class ListStore: Sendable {
                 item.state.name = wanted.name
                 item.state.quantity = wanted.quantity
                 item.state.note = wanted.note
-                item.state.reopen()
-                // An der Obergrenze des Zählers bleibt der alte Eintrag zu.
-                guard item.state.isOpen else { continue }
+                guard item.state.reopen() else { continue }
                 try item.update(db)
                 return item
             }
