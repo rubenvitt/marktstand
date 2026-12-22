@@ -67,6 +67,24 @@ public struct Glance: Hashable, Sendable {
     }
 }
 
+extension Glance {
+    /// Erfundener Einkauf für die Widget-Galerie.
+    public static let sample = Glance(
+        listID: "", listName: "Einkauf", isWritable: true, openCount: 4, tripCount: 6,
+        sections: ([
+            ("Vollkornbrot", nil, .bakery), ("Milch", Quantity(2, "l"), .chilled), ("Eier", Quantity(10, "Stück"), .chilled),
+            ("Kaffee", Quantity(500, "g"), .pantry),
+        ] as [(String, Quantity?, Department)]).reduce(into: []) { sections, article in
+            let item = Item(listID: "", id: article.0, state: ItemState(name: article.0, quantity: article.1))
+            let entry = ListEntry(items: [item], department: article.2, artwork: .catalog(articleKey(for: article.0)))
+            if sections.last?.department == article.2 {
+                sections[sections.count - 1].entries.append(entry)
+            } else {
+                sections.append(ListSection(department: article.2, entries: [entry]))
+            }
+        })
+}
+
 extension ListStore {
     // MARK: - Zugriff aus Erweiterungen
 
@@ -186,7 +204,7 @@ private func withoutSuspension<T: Sendable>(_ body: @escaping @Sendable () throw
     return try body()
     #else
     let isClaimed = Mutex(false)
-    func claim() -> Bool {
+    @Sendable func claim() -> Bool {
         isClaimed.withLock { claimed in
             defer { claimed = true }
             return !claimed

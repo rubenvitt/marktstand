@@ -5,7 +5,7 @@ import SwiftUI
 /// Wählt die Liste aus und hält alles, was über einer einzelnen Liste steht.
 struct RootView: View {
     @Bindable var model: AppModel
-    @AppStorage("currentList") private var currentID = ""
+    @AppStorage(SharedState.currentListKey, store: SharedState.defaults) private var currentID = ""
     @State private var lists: [ShoppingList] = []
     @State private var showsLists = false
     @State private var generated: (listID: String, articles: GeneratedArticles)?
@@ -21,6 +21,16 @@ struct RootView: View {
             #endif
         }
         .task { await observeLists() }
+        .onOpenURL { url in
+            if let id = SharedState.listID(from: url) { model.requestedList = id }
+        }
+        .onChange(of: model.requestedList, initial: true) { _, id in
+            guard let id else { return }
+            currentID = id
+            showsLists = false
+            model.requestedList = nil
+        }
+        .onChange(of: currentID) { reloadWidgets() }
         .messageAlert(model, isCovered: showsLists)
     }
 

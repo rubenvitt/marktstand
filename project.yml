@@ -3,6 +3,8 @@ name: Marktstand
 
 options:
   bundleIdPrefix: dev.rubeen
+  # Ohne sie gälten die Siri-Sätze als englisch.
+  developmentLanguage: de
   deploymentTarget:
     # Liquid Glass gibt es ab 26; watchOS 27 schlösse ältere Uhren aus (docs/sync.md).
     iOS: "26.0"
@@ -30,6 +32,7 @@ targets:
     platform: iOS
     sources:
       - App
+      - Shared
       # Nur für die Auswertung im Vergleichsbildschirm, im Release ausgeschlossen.
       - path: docs/testliste-unbekannt.json
         buildPhase: resources
@@ -40,6 +43,7 @@ targets:
         product: MarktstandStore
       - package: Kit
         product: MarktstandDesign
+      - target: MarktstandWidgets
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.rubeen.marktstand
@@ -63,6 +67,9 @@ targets:
         # CKSyncEngine braucht stille Pushes
         UIBackgroundModes: [remote-notification]
         ITSAppUsesNonExemptEncryption: false
+        # Damit Siri „Was steht auf der Einkaufsliste?“ ohne den Namen der App versteht
+        INAlternativeAppNames:
+          - INAlternativeAppName: Einkaufsliste
         UILaunchScreen: {}
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
@@ -79,6 +86,41 @@ targets:
       testTargets:
         - MarktstandTests
         - MarktstandUITests
+
+  # Widgets samt ihren Intents. Ohne iCloud: Abgeglichen wird nur in der App (docs/sync.md).
+  MarktstandWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - Widgets
+      - Shared
+    dependencies:
+      - package: Kit
+        product: MarktstandCore
+      - package: Kit
+        product: MarktstandStore
+      - package: Kit
+        product: MarktstandDesign
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.rubeen.marktstand.widgets
+        TARGETED_DEVICE_FAMILY: "1"
+        SKIP_INSTALL: YES
+    info:
+      path: Widgets/Info.plist
+      properties:
+        CFBundleDisplayName: Marktstand
+        CFBundleDevelopmentRegion: de
+        # Müssen zur App passen, sonst lehnt App Store Connect den Upload ab
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: Widgets/MarktstandWidgets.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.dev.rubeen.marktstand
 
   MarktstandTests:
     type: bundle.unit-test

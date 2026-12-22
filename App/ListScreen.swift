@@ -64,6 +64,7 @@ struct ListScreen: View {
         }
         .task { await observeItems() }
         .onChange(of: library.version) { refresh() }
+        .onChange(of: model.requestedTrip) { startRequestedTrip() }
         .onChange(of: scenePhase) { old, new in
             // Nur echte Rückkehr zählt als Öffnen, nicht ein kurzer Blick ins Kontrollzentrum.
             if old == .background || new == .background { if !isTyping, recents == nil { arrange() } }
@@ -442,8 +443,9 @@ struct ListScreen: View {
                 items = new
                 refresh()
                 if isFirst {
-                    trip = StoredTrip.load(for: list.id).flatMap { $0.isActive && $0.isRecent ? $0 : nil }
+                    trip = StoredTrip.active(for: list.id)
                     arrange()
+                    startRequestedTrip()
                 }
             }
         } catch {
@@ -513,6 +515,16 @@ struct ListScreen: View {
         withAnimation(.easeInOut(duration: 0.2)) { trip = new }
     }
 
+    /// „Einkauf starten“ über Siri. Vor dem Laden der Artikel gälten alte Haken als Teil dieses Einkaufs.
+    private func startRequestedTrip() {
+        guard model.requestedTrip == list.id, items != nil else { return }
+        model.requestedTrip = nil
+        editing = nil
+        guard trip == nil, !sections.isEmpty else { return }
+        closeEntry()
+        startTrip()
+    }
+
     private func endTrip() {
         if var ended = trip {
             ended.isActive = false
@@ -527,24 +539,4 @@ struct Undo: Equatable {
     let id = UUID()
     let message: String
     let items: [Item]
-}
-
-/// Der laufende Einkauf übersteht das Beenden der App.
-enum StoredTrip {
-    private static func key(_ listID: String) -> String { "trip-\(listID)" }
-
-    static func load(for listID: String) -> ShoppingTrip? {
-        UserDefaults.standard.data(forKey: key(listID)).flatMap { try? JSONDecoder().decode(ShoppingTrip.self, from: $0) }
-    }
-
-    static func save(_ trip: ShoppingTrip) { save(trip, for: trip.listID) }
-
-    static func save(_ trip: ShoppingTrip?, for listID: String) {
-        UserDefaults.standard.set(trip.flatMap { try? JSONEncoder().encode($0) }, forKey: key(listID))
-    }
-}
-
-extension ShoppingTrip {
-    /// Nach vier Stunden ist es ein neuer Einkauf.
-    var isRecent: Bool { startedAt.timeIntervalSinceNow > -4 * 3600 }
 }

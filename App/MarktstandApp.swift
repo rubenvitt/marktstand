@@ -32,14 +32,14 @@ struct MarktstandApp: App {
 
 final class AppDelegate: NSObject, UIApplicationDelegate {
     /// Hier statt in einer Ansicht: Eine stille Mitteilung startet die App auch ohne Oberfläche.
-    let model = Result { try AppModel() }
+    var model: Result<AppModel, any Error> { Self.model }
 
-    /// `UIApplication.shared.delegate` ist SwiftUIs eigenes Objekt, nicht dieses.
-    private(set) static var shared: AppDelegate?
+    /// Eine je Prozess, auch wenn ein Intent vor der Oberfläche kommt.
+    static let model = Result { try AppModel() }
 
     override init() {
         super.init()
-        Self.shared = self
+        _ = Self.model
     }
 
     func application(
@@ -63,7 +63,7 @@ final class SceneDelegate: NSObject, UIWindowSceneDelegate {
     }
 
     private func accept(_ metadata: CKShare.Metadata) {
-        guard case .success(let model) = AppDelegate.shared?.model else { return }
+        guard case .success(let model) = AppDelegate.model else { return }
         model.accept(metadata)
     }
 }
