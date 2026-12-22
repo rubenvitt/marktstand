@@ -52,7 +52,7 @@ Private Datenbank des Eigentümers
    └─ cloudkit.zoneshare      nur wenn geteilt
 Teilnehmende sehen dieselbe Zone in ihrer geteilten Datenbank.
 
-Item:        name, articleKey, qty, unit, note, category, round, checkedRound, deletedRound
+Item:        name, qty, unit, note, category, round, checkedRound, deletedRound
 Enrichment:  status (claimed|done|failed), claimToken, svg oder category, generation
 
 Lokal (SQLite, App Group), je Record zusätzlich:
@@ -66,6 +66,8 @@ Lokal je Engine: stateSerialization
 - **Nach dem Senden** übernimmt `base_*` die Werte des gespeicherten Records, nicht die der aktuellen Zeile. Sonst ginge eine Änderung während des Sendens still verloren [S].
 - `systemFields` enthält keine Feldwerte, deshalb eigene `base_*`-Spalten. `stateSerialization` kommt in dieselbe Transaktion wie die empfangenen Daten [B, Header-Vorgabe].
 - **SVG als Textfeld**, mit Größengrenze (Vorschlag 16 KB). Ein Record darf ohne Assets 1 MB groß sein [B]. So entfällt der Umgang mit Asset-Dateien.
+- **`articleKey` wird nicht abgeglichen.** Jedes Gerät leitet ihn aus dem Namen ab, sonst stünde der Artikelname im Klartext in iCloud. Der Hash in den Namen der Claim-Records lässt sich für bekannte Wörter erraten.
+- **Fremde Records** unter bekanntem Namen: Der Artikel zieht höchstens dreimal auf eine neue ID um und gilt dann als „nicht abgeglichen“.
 - **`encryptedValues`** für Name, Notiz und SVG. Das geht in privater und geteilter Datenbank [B]. Vor dem Produktionsschema festlegen, weil Felder dort bleiben.
 
 ### Merge-Regeln
@@ -120,7 +122,7 @@ Lokal je Engine: stateSerialization
 | Entfernt oder Liste gelöscht (`deleted`) | Liste wird schreibgeschützt, mit Hinweis und „Als eigene Liste behalten“. Ungesendete Änderungen stecken in der Kopie [S] |
 | `purged`, `encryptedDataReset` | Lokal löschen und nicht neu senden, das verlangt der Header [B]. Mit Erklärung. Im Durchstich nicht prüfbar |
 | Wiederbeitritt | Nach `accept` immer eigener Vollabgleich der Zone, wegen #566 [H] |
-| Abmeldung von iCloud | Rein lokale Listen bleiben. Kontodaten werden nach `accountID` getrennt und ausgeblendet, nie in ein anderes Konto geladen [S] |
+| Abmeldung von iCloud | Rein lokale Listen bleiben und gehen bei der nächsten Anmeldung in dieses Konto über. Kontodaten werden nach `accountID` getrennt und ausgeblendet, nie in ein anderes Konto geladen [S] |
 
 Bei Abmeldung empfiehlt der Header, lokale Kontodaten zu löschen [B]. Ausblenden weicht davon ab, damit ungesendete Einträge nicht still verloren gehen. Das ist eine bewusste Entscheidung und sollte bestätigt werden.
 
