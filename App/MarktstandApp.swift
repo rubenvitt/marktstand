@@ -10,7 +10,7 @@ struct MarktstandApp: App {
     var body: some Scene {
         WindowGroup {
             switch delegate.model {
-            case .success(let model): SyncTestView(model: model)
+            case .success(let model): RootView(model: model)
             case .failure:
                 ContentUnavailableView(
                     "Datenbank nicht lesbar", systemImage: "exclamationmark.triangle",
@@ -20,7 +20,9 @@ struct MarktstandApp: App {
         .onChange(of: scenePhase) { _, phase in
             guard case .success(let model) = delegate.model else { return }
             switch phase {
-            case .active: model.sync()
+            case .active:
+                model.sync()
+                model.checkAccount()
             case .background: model.syncInBackground()
             default: break
             }

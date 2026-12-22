@@ -1,0 +1,155 @@
+import MarktstandCore
+import MarktstandDesign
+import MarktstandStore
+import SwiftUI
+
+/// Einkaufsmodus: Jeder Artikel ist direkt abhakbar, der nächste steht groß.
+struct ShoppingScreen: View {
+    let model: AppModel
+    let list: ShoppingList
+    let library: ArticleLibrary
+    let trip: ShoppingTrip
+    /// Offenes und alles, was bei diesem Einkauf in den Korb kam.
+    let items: [Item]
+    let close: () -> Void
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Folgt `inCart` 0,8 s nach dem letzten Tipp. Nur danach richten sich Größen und Streifen.
+    @State private var settled: Set<String> = []
+    @State private var settledDepartment: Department?
+    @State private var lastTap: (id: String, department: Department)?
+    @State private var expanded: Set<Department> = []
+    @State private var finished = 0
+    @State private var frames = RowFrames()
+
+    /// Absichtlich nicht beobachtet: Rahmen ändern sich beim Scrollen ständig und sollen nichts neu zeichnen.
+    private final class RowFrames {
+        var rows: [String: CGRect] = [:]
+        var viewport: CGFloat = 0
+    }
+
+    init(
+        model: AppModel, list: ShoppingList, library: ArticleLibrary, trip: ShoppingTrip, items: [Item], close: @escaping () -> Void
+    ) {
+        self.model = model
+        self.list = list
+        self.library = library
+        self.trip = trip
+        self.items = items
+        self.close = close
+        _settled = State(initialValue: Self.inCart(sections(of: items, library: library)))
+    }
+
+    private static func inCart(_ sections: [ListSection]) -> Set<String> {
+        Set(sections.flatMap(\.entries).filter { !$0.isOpen }.map(\.id))
+    }
+
+    var body: some View {
+        let sections = sections(of: items, library: library)
+        let entries = sections.flatMap(\.entries)
+        let inCart = Self.inCart(sections)
+        let current = currentItem(
+            in: sections.map { ($0.department, $0.entries.map(\.id).filter { !settled.contains($0) }) }, after: settledDepartment)
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(spacing: 0) {
+                    DepartmentBand(sections.first?.department ?? .produce, edge: .flat, isLast: sections.isEmpty) {
+                        ScreenHeader("\(inCart.count) von \(entries.count)", isInline: true) {
+                            GlassIconButton("Einkauf beenden", systemImage: "xmark", action: close)
+                        }
+                        if inCart.count == entries.count {
+                            NoticeLine("Alles im Korb.", actionTitle: "Einkauf beenden", action: close)
+                        }
+                    }
+                    ForEach(Array(sections.enumerated()), id: \.element.id) { index, section in
+                        band(section, index: index, isLast: index == sections.count - 1, current: current)
+                    }
+                }
+            }
+            .coordinateSpace(.named("shopping"))
+            .scrollEdgeEffectHidden()
+            .onGeometryChange(for: CGFloat.self, of: \.size.height) { frames.viewport = $0 }
+            .task(id: inCart) {
+                guard inCart != settled else { return }
+                try? await Task.sleep(for: Motion.settleDelay)
+                guard !Task.isCancelled else { return }
+                settle(inCart, sections, proxy)
+            }
+        }
+        .sensoryFeedback(Haptics.departmentDone, trigger: finished)
+        .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
+        .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
+    }
+
+    @ViewBuilder private func band(_ section: ListSection, index: Int, isLast: Bool, current: String?) -> some View {
+        let edge = BandEdge.at(index + 1)
+        let isDone = section.entries.allSatisfy { settled.contains($0.id) }
+        if isDone {
+            FinishedDepartmentStrip(
+                section.department, count: section.entries.count, edge: edge,
+                isExpanded: expanded.contains(section.department), isLast: isLast
+            ) {
+                withAnimation(Motion.layout(reduceMotion: reduceMotion)) { expanded.formSymmetricDifference([section.department]) }
+            }
+            .id(section.department)
+        }
+        if !isDone || expanded.contains(section.department) {
+            DepartmentBand(section.department, edge: edge, title: isDone ? nil : section.department.title, isLast: isLast) {
+                if let entry = section.entries.first(where: { $0.id == current }) {
+                    tracked(entry) {
+                        CurrentItem(entry.content(entry.isOpen ? .open : .inCart), isDense: trip.isDense) { toggle(entry, in: section) }
+                            .accessibilityIdentifier("current")
+                    }
+                    .transition(Motion.itemGrowth(reduceMotion: reduceMotion))
+                }
+                ItemGrid {
+                    ForEach(section.entries.filter { $0.id != current }) { entry in
+                        let content = entry.content(entry.isOpen ? .open : .inCart)
+                        tracked(entry) {
+                            if trip.isDense {
+                                DenseItem(content) { toggle(entry, in: section) }
+                            } else {
+                                LargeItem(content) { toggle(entry, in: section) }
+                            }
+                        }
+                        .accessibilityIdentifier("shopping-item")
+                    }
+                }
+            }
+        }
+    }
+
+    private func tracked(_ entry: ListEntry, @ViewBuilder content: () -> some View) -> some View {
+        content()
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("shopping")) } action: { frames.rows[entry.id] = $0 }
+            .id(entry.id)
+    }
+
+    private func toggle(_ entry: ListEntry, in section: ListSection) {
+        lastTap = (entry.id, section.department)
+        model.perform {
+            if entry.isOpen {
+                try model.store.check(entry.items)
+                if section.entries.allSatisfy({ !$0.isOpen || $0.id == entry.id }) { finished += 1 }
+            } else {
+                try model.store.takeBack(entry.items)
+            }
+        }
+    }
+
+    /// Lässt die nächste Ware wachsen und klappt Fertiges zu. Die angetippte Reihe bleibt dabei, wo sie ist.
+    private func settle(_ inCart: Set<String>, _ sections: [ListSection], _ proxy: ScrollViewProxy) {
+        let tap = lastTap
+        withAnimation(Motion.layout(reduceMotion: reduceMotion)) {
+            settled = inCart
+            settledDepartment = tap?.department ?? settledDepartment
+        }
+        lastTap = nil
+        guard let tap, let frame = frames.rows[tap.id], frames.viewport > frame.height else { return }
+        let isDone = sections.first { $0.department == tap.department }?.isDone == true && !expanded.contains(tap.department)
+        let anchor = UnitPoint(x: 0, y: min(max(frame.minY / (frames.viewport - frame.height), 0), 1))
+        withAnimation(Motion.layout(reduceMotion: reduceMotion)) {
+            if isDone { proxy.scrollTo(tap.department, anchor: anchor) } else { proxy.scrollTo(tap.id, anchor: anchor) }
+        }
+    }
+}

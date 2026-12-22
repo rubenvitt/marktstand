@@ -1,0 +1,166 @@
+import XCTest
+
+/// Abnahmeablauf der ersten Version. Läuft auf einer eigenen Datenbank, nie auf der des Nutzers.
+@MainActor
+final class AcceptanceTests: XCTestCase {
+    private let app = XCUIApplication()
+
+    override func setUp() async throws {
+        continueAfterFailure = false
+    }
+
+    private func launch(reset: Bool, sample: String? = nil) {
+        app.launchArguments = ["-testStore", "uitest", "-AppleLanguages", "(de)", "-AppleLocale", "de_DE"]
+        if reset { app.launchArguments += ["-resetStore", "YES"] }
+        if let sample { app.launchArguments += ["-sample", sample] }
+        app.launch()
+    }
+
+    private var field: XCUIElement { app.textFields["Was fehlt?"] }
+
+    private func items(_ identifier: String) -> XCUIElementQuery { app.buttons.matching(identifier: identifier) }
+
+    private func item(_ name: String, in identifier: String = "item") -> XCUIElement {
+        items(identifier).matching(NSPredicate(format: "label == %@", name)).firstMatch
+    }
+
+    private func attachScreenshot(_ name: String) {
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    private func waitForCount(_ count: Int, _ identifier: String) {
+        let reached = expectation(for: NSPredicate(format: "count == %d", count), evaluatedWith: items(identifier))
+        wait(for: [reached], timeout: 5)
+    }
+
+    /// Höchstens drei Buchstaben und ein Tipp. Das Feld bleibt offen.
+    private func addByTap(_ letters: String, expecting name: String) {
+        XCTAssertLessThanOrEqual(letters.count, 3)
+        field.typeText(letters)
+        let first = app.buttons["suggestion-first"]
+        let isExpected = expectation(for: NSPredicate(format: "label == %@", name), evaluatedWith: first)
+        wait(for: [isExpected], timeout: 5)
+        first.tap()
+        XCTAssertTrue(item(name).waitForExistence(timeout: 5), "\(name) fehlt")
+        XCTAssertTrue(app.keyboards.firstMatch.exists, "Tastatur geschlossen")
+    }
+
+    func testTenItemsSurviveRestart() {
+        launch(reset: true)
+        XCTAssertTrue(app.buttons["Einkauf"].waitForExistence(timeout: 10), "Beim ersten Start fehlt die Liste")
+        field.tap()
+        addByTap("tom", expecting: "Tomaten")
+        addByTap("mil", expecting: "Milch")
+        addByTap("ban", expecting: "Bananen")
+        attachScreenshot("nach-drei-artikeln")
+
+        // Eingabetaste übernimmt alles auf einmal und erhöht, was schon draufsteht.
+        field.typeText("2 l Milch, 10 Eier, Butter, Gouda, 500 g Spaghetti, Kaffee\n")
+        XCTAssertTrue(item("Kaffee").waitForExistence(timeout: 5))
+        XCTAssertEqual(item("Milch").value as? String, "3 l")
+        XCTAssertTrue(app.keyboards.firstMatch.exists, "Tastatur geschlossen")
+
+        // Unbekanntes geht immer.
+        field.typeText("Zauberknete")
+        XCTAssertTrue(app.buttons["suggestion-first"].waitForExistence(timeout: 5))
+        attachScreenshot("unbekannt")
+        app.buttons["suggestion-first"].tap()
+        XCTAssertTrue(item("Zauberknete").waitForExistence(timeout: 5))
+        field.typeText("Shampoo\n")
+        XCTAssertTrue(item("Shampoo").waitForExistence(timeout: 5))
+        waitForCount(10, "item")
+        app.buttons["Schließen"].tap()
+
+        app.buttons["Einkaufen"].tap()
+        XCTAssertTrue(app.staticTexts["0 von 10"].waitForExistence(timeout: 5))
+        for name in ["Milch", "Eier"] { item(name, in: "shopping-item").tap() }
+        // Der große Artikel wechselt erst 0,8 s nach dem letzten Tipp.
+        sleep(2)
+        items("current").firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["3 von 10"].waitForExistence(timeout: 5))
+
+        // Mitten im Einkauf beenden: Der Korb bleibt voll.
+        app.terminate()
+        launch(reset: false)
+        XCTAssertTrue(app.staticTexts["3 von 10"].waitForExistence(timeout: 10))
+        attachScreenshot("einkauf-nach-neustart")
+        app.buttons["Einkauf beenden"].firstMatch.tap()
+        XCTAssertTrue(item("Zauberknete").waitForExistence(timeout: 5))
+        waitForCount(7, "item")
+        XCTAssertFalse(item("Milch").exists)
+
+        // Gekauftes ist mit einem Tipp wieder drauf.
+        app.buttons["Zuletzt gekauft"].tap()
+        item("Milch", in: "recent").tap()
+        app.buttons["Schließen"].tap()
+        XCTAssertTrue(item("Milch").waitForExistence(timeout: 5))
+        waitForCount(8, "item")
+    }
+
+    func testDeleteCanBeUndone() {
+        launch(reset: true, sample: "gross")
+        XCTAssertTrue(item("Milch").waitForExistence(timeout: 10))
+        item("Milch").press(forDuration: 1)
+        app.buttons["Löschen"].firstMatch.tap()
+        waitForCount(5, "item")
+        app.buttons["Rückgängig"].tap()
+        waitForCount(6, "item")
+    }
+
+    func testCorrectedDepartmentIsRemembered() {
+        launch(reset: true)
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        field.tap()
+        field.typeText("Zauberknete\n")
+        app.buttons["Schließen"].tap()
+        item("Zauberknete").tap()
+        app.buttons["edit-department"].tap()
+        app.buttons["Süßes & Snacks"].tap()
+        attachScreenshot("bearbeiten")
+        app.buttons["Fertig"].tap()
+        XCTAssertTrue(app.staticTexts["Süßes & Snacks"].waitForExistence(timeout: 5))
+        item("Zauberknete").press(forDuration: 1)
+        app.buttons["Löschen"].firstMatch.tap()
+        waitForCount(0, "item")
+        field.tap()
+        field.typeText("zau")
+        let first = app.buttons["suggestion-first"]
+        let isCorrected = expectation(
+            for: NSPredicate(format: "label == 'Zauberknete' AND value CONTAINS 'Süßes & Snacks'"), evaluatedWith: first)
+        wait(for: [isCorrected], timeout: 5)
+    }
+
+    /// Die angetippte Reihe bleibt nach dem Zuklappen darüber an ihrer Stelle.
+    func testTappedRowKeepsItsPlace() {
+        launch(reset: true, sample: "dicht")
+        XCTAssertTrue(app.buttons["Einkaufen"].waitForExistence(timeout: 10))
+        app.buttons["Einkaufen"].tap()
+        XCTAssertTrue(app.staticTexts["0 von 25"].waitForExistence(timeout: 5))
+        app.swipeUp(velocity: .slow)
+        sleep(1)
+        let before = item("Butter", in: "shopping-item").frame.minY
+        item("Butter", in: "shopping-item").tap()
+        sleep(2)
+        attachScreenshot("anker")
+        XCTAssertEqual(item("Butter", in: "shopping-item").frame.minY, before, accuracy: 3)
+    }
+
+    /// Tippen und Suche, gemessen über die Signposts der App. Aussagekräftig nur auf einem Gerät.
+    func testTypingPerformance() {
+        launch(reset: true, sample: "dicht")
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        field.tap()
+        let metrics = ["Tippen", "Suche"].map {
+            XCTOSSignpostMetric(subsystem: "dev.rubeen.marktstand", category: "Eingabe", name: $0)
+        }
+        let options = XCTMeasureOptions()
+        options.iterationCount = 3
+        measure(metrics: metrics, options: options) {
+            field.typeText("vollkornbrot")
+            field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 12))
+        }
+    }
+}
