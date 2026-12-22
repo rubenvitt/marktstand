@@ -92,6 +92,7 @@ private struct ItemForm: View {
     /// `nil`, solange niemand eine andere gewählt hat.
     @State private var chosen: Department?
     @State private var isDeleted = false
+    @State private var price: PriceDraft
 
     init(model: AppModel, library: ArticleLibrary, item: Item, delete: @escaping () -> Void) {
         self.model = model
@@ -102,6 +103,7 @@ private struct ItemForm: View {
         _amount = State(initialValue: item.state.quantity.map { Quantity($0.amount).text } ?? "")
         _unit = State(initialValue: item.state.quantity?.unit)
         _note = State(initialValue: item.state.note)
+        _price = State(initialValue: PriceDraft(model.prices[articleKey(for: item.state.name)], for: item.state, library: library))
     }
 
     private var isRenamed: Bool { articleKey(for: name) != articleKey(for: item.state.name) }
@@ -152,6 +154,8 @@ private struct ItemForm: View {
             }
             .padding(.horizontal, Metrics.margin)
 
+            if model.showsPrices { PriceFields(draft: $price, quantity: quantity, units: units) }
+
             TextField("Notiz, etwa „laktosefrei“", text: $note, prompt: Text("Notiz, etwa „laktosefrei“").foregroundStyle(department.ink.opacity(0.8)), axis: .vertical)
                 .typeRole(.quantity)
                 .editorField()
@@ -193,7 +197,12 @@ private struct ItemForm: View {
                 delete()
             }
         }
+        .onChange(of: articleKey(for: name)) { _, key in
+            // Der angezeigte Preis gehört zum Namen, Eingetipptes bleibt.
+            if !price.isTouched { price = PriceDraft(model.prices[key], for: item.state, library: library) }
+        }
         .onDisappear {
+            if price.isTouched { model.perform { try model.store.setPrice(price.price, for: edited.name) } }
             guard !isDeleted, edited != item.state else { return }
             model.perform { try model.store.update(item, to: edited) }
         }
@@ -252,7 +261,7 @@ private struct ItemForm: View {
 
     /// Eine unbekannte Einheit von anderen bleibt wählbar.
     private var units: [String] {
-        Quantity.units + [unit].compactMap(\.self).filter { !Quantity.units.contains($0) }
+        Quantity.units + Set([unit, price.unit]).compactMap(\.self).filter { !Quantity.units.contains($0) }
     }
 
     private func stepButton(_ title: String, systemImage: String, by direction: Decimal) -> some View {
@@ -316,7 +325,7 @@ struct EditorButton: View {
 }
 
 extension View {
-    fileprivate func editorField() -> some View { modifier(EditorField()) }
+    func editorField() -> some View { modifier(EditorField()) }
 }
 
 private struct EditorField: ViewModifier {

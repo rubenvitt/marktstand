@@ -54,7 +54,10 @@ struct ShoppingScreen: View {
             ScrollView {
                 VStack(spacing: 0) {
                     DepartmentBand(sections.first?.department ?? .produce, edge: .flat, isLast: sections.isEmpty) {
-                        ScreenHeader("\(inCart.count) von \(entries.count)", isInline: true) {
+                        ScreenHeader(
+                            "\(inCart.count) von \(entries.count)",
+                            sum: PriceSum(entries, model.visiblePrices).text.map { "noch \($0)" }, isInline: true
+                        ) {
                             GlassIconButton("Einkauf beenden", systemImage: "xmark", action: close)
                         }
                         if inCart.count == entries.count {
@@ -97,14 +100,14 @@ struct ShoppingScreen: View {
             DepartmentBand(section.department, edge: edge, title: isDone ? nil : section.department.title, isLast: isLast) {
                 if let entry = section.entries.first(where: { $0.id == current }) {
                     tracked(entry) {
-                        CurrentItem(entry.content(entry.isOpen ? .open : .inCart), isDense: trip.isDense) { toggle(entry, in: section, isCurrent: true) }
+                        CurrentItem(entry.content(entry.isOpen ? .open : .inCart, prices: model.visiblePrices), isDense: trip.isDense) { toggle(entry, in: section, isCurrent: true) }
                             .accessibilityIdentifier("current")
                     }
                     .transition(Motion.itemGrowth(reduceMotion: reduceMotion))
                 }
                 ItemGrid {
                     ForEach(section.entries.filter { $0.id != current }) { entry in
-                        let content = entry.content(entry.isOpen ? .open : .inCart)
+                        let content = entry.content(entry.isOpen ? .open : .inCart, prices: model.visiblePrices)
                         tracked(entry) {
                             if trip.isDense {
                                 DenseItem(content) { toggle(entry, in: section) }
