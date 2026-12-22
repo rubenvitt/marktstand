@@ -162,6 +162,11 @@ final class WideTests: XCTestCase {
         attachScreenshot("zweites-fenster")
         XCTAssertGreaterThan(app.windows.count, 1)
         XCTAssertTrue(app.staticTexts["Baumarkt"].firstMatch.exists)
+        // Das System stellt Fenster wieder her. Im Hintergrund hielte dieses jeden folgenden Test minutenlang auf.
+        app.typeKey("w", modifierFlags: .command)
+        sleep(2)
+        attachScreenshot("geschlossen")
+        XCTAssertEqual(app.staticTexts["Tomaten"].exists || item("Tomaten").exists, true, "Das erste Fenster hat seine Liste verloren")
     }
 
     func testShoppingInBothOrientations() {
