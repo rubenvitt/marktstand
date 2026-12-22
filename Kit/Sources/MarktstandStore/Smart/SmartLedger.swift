@@ -21,6 +21,8 @@ public struct SmartStatus: Equatable, Sendable {
         public var cost = 0
         public var pause: SmartPause?
         public var pausedUntil: Date?
+
+        public init() {}
     }
 
     public var services: [SmartService: Service] = [:]
@@ -117,9 +119,10 @@ extension ListStore {
             let row = try Row.fetchOne(db, sql: "SELECT * FROM smartService WHERE service = ?", arguments: [service.rawValue])!
             let until: Date? = row["pausedUntil"]
             let isPaused = until.map { $0 > now } ?? false
-            status.services[service] = .init(
-                isEnabled: row["isEnabled"], calls: calls, cost: cost,
-                pause: isPaused ? (row["pause"] as String?).flatMap(SmartPause.init) : nil, pausedUntil: isPaused ? until : nil)
+            var entry = SmartStatus.Service()
+            (entry.isEnabled, entry.calls, entry.cost) = (row["isEnabled"], calls, cost)
+            if isPaused { (entry.pause, entry.pausedUntil) = ((row["pause"] as String?).flatMap(SmartPause.init), until) }
+            status.services[service] = entry
         }
         for list in try visibleLists(db) {
             do {

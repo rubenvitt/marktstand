@@ -110,6 +110,8 @@ public struct DrawnIcon: Equatable, Sendable {
     public var svg: String?
     /// Ablehnungsgründe der gescheiterten Versuche.
     public var rejections: [String] = []
+
+    public init(rejections: [String] = []) { self.rejections = rejections }
 }
 
 /// Höchstens zwei Versuche, für jedes Modell gleich.
