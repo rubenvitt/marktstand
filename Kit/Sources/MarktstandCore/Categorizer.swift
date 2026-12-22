@@ -24,9 +24,10 @@ private func departmentByRule(_ key: String) -> Department? {
     if words.contains(where: { word in frozenPrefixes.contains { word.hasPrefix($0) } }) {
         return departments == [.household] ? .household : .frozen
     }
-    // „Kirschen im Glas“, „Dosenpfirsiche“
-    if allWords.dropFirst(words.count).contains(where: { $0 == "glas" || $0 == "dose" })
-        || words.contains(where: { $0.hasPrefix("dosen") }) { return .pantry }
+    // „Kirschen im Glas“, „Dosenpfirsiche“; Dosenbier bleibt Getränk.
+    let isPreserved = allWords.dropFirst(words.count).contains { $0 == "glas" || $0 == "dose" }
+        || words.contains { $0.hasPrefix("dosen") }
+    if isPreserved, departments == [.produce] || departments == [.meat] { return .pantry }
     if departments == [.meat], words.contains(where: { word in meatlessPrefixes.contains { word.hasPrefix($0) } }) { return .chilled }
     // Widersprechen sich die Wörter („Joghurt Erdbeere“), lieber nachfragen als raten.
     return departments.count == 1 ? departments.first : nil
@@ -38,7 +39,7 @@ private func departmentByEnding(_ word: Substring) -> Department? {
 }
 
 private let prepositions: Set<Substring> = ["mit", "ohne", "aus", "in", "im", "fuer", "von", "vom", "nach", "zum", "zur"]
-private let frozenPrefixes = ["tk", "tiefkuehl", "tiefgekuehlt", "tiefgefroren", "gefroren", "gefrier"]
+private let frozenPrefixes = ["tk", "tiefkuehl", "tiefgekuehlt", "tiefgefroren", "gefroren"]
 private let meatlessPrefixes = ["vegan", "vegetarisch", "veggie", "tofu"]
 
 private let endings: [Substring: Department] = {

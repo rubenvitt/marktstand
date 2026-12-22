@@ -27,13 +27,14 @@ struct CategorizerTests {
         ("Tiefkühlpizza", .frozen), ("tiefkühl-Erbsen", .frozen), ("TK Spinat", .frozen), ("TK-Spinat", .frozen), ("Bio-Milch", .chilled), ("Gefrierbeutel", .household),
         ("Joghurt mit Erdbeeren", .chilled), ("Shampoo für Babys", .drugstore), ("Frische Vollmilch 3,5 %", .chilled),
         ("Kartoffelsalat", .chilled), ("Eier", .chilled), ("Kirschen im Glas", .pantry), ("Dosenpfirsiche", .pantry),
-        ("Vegane Bratwürste", .chilled), ("Müllbeutel", .household),
+        ("Bier in der Dose", .drinks), ("Cola aus der Dose", .drinks), ("Dosenbier", .drinks),
+        ("Katzenfutter in der Dose", .pet), ("Joghurt im Glas", .chilled), ("Vegane Bratwürste", .chilled), ("Müllbeutel", .household),
     ])
     func rules(name: String, department: Department) throws {
         #expect(try #require(guess(name)) == (department, .rule))
     }
 
-    @Test(arguments: ["", "Geschenk", "Alkohol", "Joghurt Erdbeere", "Käse Kuchen", "Teebeutel", "Blumenkohl-Pizzaboden", "mit Milch", "🥛"])
+    @Test(arguments: ["", "Geschenk", "Alkohol", "Joghurt Erdbeere", "Käse Kuchen", "Teebeutel", "Dosenöffner", "Gefrierdosen", "Blumenkohl-Pizzaboden", "mit Milch", "🥛"])
     func unclearStaysNil(name: String) {
         #expect(guess(name) == nil)
     }
