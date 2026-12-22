@@ -3,11 +3,11 @@ import Foundation
 public enum CategorySource: Sendable { case correction, catalog, rule }
 
 /// Eigene Korrektur vor Katalog vor Wortregeln. `nil` heißt: unklar, die App fragt nach.
-/// `corrections` ist nach `articleKey` geschlüsselt.
+/// `corrections` ist nach `articleKey` geschlüsselt und gilt für alle Listen: Eine Abteilung, die diese nicht hat, zählt nicht.
 public func category(
-    for name: String, corrections: [String: Department], index: ArticleIndex
+    for name: String, corrections: [String: Department], index: ArticleIndex, departments: ListDepartments = ListDepartments()
 ) -> (department: Department, source: CategorySource)? {
-    if let department = corrections[articleKey(for: name)] { return (department, .correction) }
+    if let department = departments.resolve(corrections[articleKey(for: name)]) { return (department, .correction) }
     if let item = index.item(named: name) { return (item.department, .catalog) }
     if let department = departmentByRule(name, index: index) { return (department, .rule) }
     return nil

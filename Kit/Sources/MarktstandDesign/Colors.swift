@@ -52,6 +52,7 @@ extension Department {
         case .household: (.init(0x90A9EB, 0x17234F), .init(0x0A1433, 0xE3E9F8))
         case .pet: (.init(0xBDB98C, 0x1F210C), .init(0x26240A, 0xF3EFCB))
         case .other: (.init(0xC9C7CD, 0x28272B), .init(0x26242B, 0xEEECF2))
+        case .own(let own): own.color.colors
         }
     }
 }
