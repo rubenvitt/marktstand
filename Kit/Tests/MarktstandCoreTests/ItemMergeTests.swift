@@ -122,6 +122,85 @@ struct ItemMergeTests {
     }
 }
 
+private let impossibleCounters: [(Int, Int, Int)] = [
+    (.max, 0, 0), (.max, .max, .max), (.min, .min, .min), (.min, 0, 0), (1_000_000_001, 0, 0),
+    (-1, -1, -1), (3, 4, 0), (3, 0, 4), (3, .min, 0), (3, 0, .max), (1, -1, 0),
+]
+
+private func withCounters(_ counters: (Int, Int, Int), _ item: ItemState = milk) -> ItemState {
+    edited(item) { ($0.round, $0.checkedRound, $0.deletedRound) = counters }
+}
+
+/// Der Server ist nicht vertrauenswürdig: Teilnehmende könnten beliebige Werte speichern.
+struct UntrustedServerTests {
+    @Test(arguments: impossibleCounters)
+    func impossibleCountersAreIgnored(round: Int, checked: Int, deleted: Int) {
+        let server = withCounters((round, checked, deleted)) // Inhalt gültig
+        let local = edited { $0.round = 4; $0.checkedRound = 3 }
+        let result = mergeItem(base: milk, local: local, server: server).item
+        #expect(result == local)
+        #expect(result != server, "Die Korrektur muss neu gesendet werden")
+
+        // Auch eine verdorbene Basis schadet dem nächsten Merge nicht.
+        #expect(mergeItem(base: server, local: local, server: milk).item == local)
+
+        let first = server.sanitized(fallback: nil)
+        #expect(first == milk)
+        #expect(first.isOpen)
+    }
+
+    @Test func editWithImpossibleCountersStillBeatsDeletion() {
+        let server = edited { $0.note = "bio"; $0.round = .max }
+        let result = mergeItem(base: milk, local: edited { $0.delete() }, server: server)
+        #expect(result.item.isOpen && result.item.note == "bio")
+        #expect(result.notices == [.keptDespiteDeletion])
+    }
+
+    /// Obergrenze: Die Runde bleibt stehen, der Artikel bleibt geschlossen, nichts stürzt ab.
+    @Test func roundStopsAtLimit() {
+        let limit = ItemState.maxRound
+        var item = withCounters((limit - 1, limit - 1, 0))
+        item.reopen()
+        #expect(item.isOpen && item.round == limit)
+        item.check()
+        item.reopen()
+        #expect(!item.isOpen && item.round == limit)
+        for round in [Int.max, Int.min] {
+            var broken = withCounters((round, round, round))
+            broken.reopen()
+        }
+
+        let atLimit = withCounters((limit, 0, 0))
+        let result = mergeItem(base: atLimit, local: edited(atLimit) { $0.note = "bio" }, server: edited(atLimit) { $0.delete() })
+        #expect(result.item.round == limit && !result.item.isVisible)
+        #expect(result.notices.isEmpty)
+    }
+
+    @Test(arguments: [Decimal.nan, -1, 1_000_001, .greatestFiniteMagnitude])
+    func impossibleAmountIsIgnored(amount: Decimal) {
+        let server = edited { $0.quantity = Quantity(amount, "l") }
+        let local = edited { $0.quantity = Quantity(2, "l") }
+        #expect(mergeItem(base: milk, local: local, server: server).item == local)
+        #expect(mergeItem(base: milk, local: milk, server: server).item == milk)
+        #expect(server.sanitized(fallback: nil).quantity == nil)
+    }
+
+    @Test func mergedNoteStaysBounded() {
+        // Jede fremde Änderung ist kurz, erst das Zusammenführen lässt die Notiz wachsen.
+        var (base, local) = (milk, edited { $0.note = "lokal" })
+        for n in 0..<2_000 {
+            let server = edited { $0.note = "fremd \(n)" }
+            local = mergeItem(base: base, local: local, server: server).item
+            base = server
+        }
+        #expect(local.note.utf8.count <= 2_000)
+        let huge = edited { $0.note = String(repeating: "a / ", count: 250_000) }
+        let result = mergeItem(base: milk, local: edited { $0.note = "bio" }, server: huge)
+        #expect(result.item.note == huge.note)
+        #expect(result.notices == [.note(other: "bio")])
+    }
+}
+
 // MARK: - Zufallstest
 
 private struct SplitMix: RandomNumberGenerator {
@@ -162,7 +241,8 @@ private struct Device {
     }
 }
 
-@Test func randomRunsConvergeAndLoseNothing() {
+@Test(arguments: [false, true])
+func randomRunsConvergeAndLoseNothing(manipulated: Bool) {
     var random = SplitMix(state: 1)
     for run in 0..<10_000 {
         var server = Server()
@@ -170,7 +250,7 @@ private struct Device {
         var closedRounds: Set<Int> = [] // Protokoll echter Handlungen, unabhängig von den Zählern im Merge
         for _ in 0..<Int.random(in: 1...16, using: &random) {
             let i = Int.random(in: 0..<3, using: &random)
-            switch Int.random(in: 0..<9, using: &random) {
+            switch Int.random(in: 0..<(manipulated ? 10 : 9), using: &random) {
             case 0 where devices[i].local.isOpen:
                 devices[i].local.check()
                 closedRounds.insert(devices[i].local.round)
@@ -184,6 +264,10 @@ private struct Device {
             case 6: devices[i].local.category = [nil, .chilled, .drinks].randomElement(using: &random)!
             case 7: devices[i].push(&server)
             case 8: devices[i].fetch(server)
+            case 9:
+                server.item = withCounters(impossibleCounters.randomElement(using: &random)!, server.item)
+                server.item.quantity = [Quantity(.nan, "l"), Quantity(-5), nil].randomElement(using: &random)!
+                server.tag += 1
             default: break
             }
         }
@@ -191,6 +275,7 @@ private struct Device {
 
         let final = server.item
         #expect(devices.allSatisfy { $0.local == final && $0.base == final }, "Lauf \(run) läuft nicht zusammen")
+        #expect(final.sanitized(fallback: nil) == final, "Lauf \(run): unmögliche Werte überleben")
         #expect(final.isOpen || closedRounds.contains(final.round), "Lauf \(run): Artikel verschwunden")
     }
 }
