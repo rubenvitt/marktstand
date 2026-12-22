@@ -36,12 +36,21 @@ extension ListStore {
 
     static func results(_ db: Database, listID: String) throws -> SmartResults { SmartResults(raw: try rawResults(db, listID: listID)) }
 
-    private static func rawResults(_ db: Database, listID: String) throws -> [String: String] {
+    /// Nur bestimmte Artikel: Bilder zu laden und zu prüfen kostet in einer Erweiterung spürbar Speicher.
+    static func results(_ db: Database, listID: String, _ kind: EnrichmentKind, for articles: [String]) throws -> SmartResults {
+        let names = Set(articles.map(kind.recordName))
+        return SmartResults(raw: try rawResults(db, listID: listID, only: names))
+    }
+
+    private static func rawResults(_ db: Database, listID: String, only names: Set<String>? = nil) throws -> [String: String] {
         // „Platzhalter behalten“ gilt sofort, auch bevor es in iCloud steht.
-        try Row.fetchAll(db, sql: """
+        var arguments: StatementArguments = ["list": listID]
+        if let names { arguments += ["names": String(decoding: try JSONEncoder().encode(names), as: UTF8.self)] }
+        let filter = names == nil ? "" : "AND id IN (SELECT value FROM json_each(:names))"
+        return try Row.fetchAll(db, sql: """
             SELECT id, result FROM enrichment WHERE listID = :list AND status = 'done' AND result IS NOT NULL
-              AND id NOT IN (SELECT id FROM smartJob WHERE listID = :list AND wish = 'placeholder')
-            """, arguments: ["list": listID]
+              AND id NOT IN (SELECT id FROM smartJob WHERE listID = :list AND wish = 'placeholder') \(filter)
+            """, arguments: arguments
         ).reduce(into: [:]) { $0[$1["id"]] = $1["result"] }
     }
 }

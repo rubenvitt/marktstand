@@ -43,7 +43,7 @@ extension ListStore {
     /// Eigene Abteilungen nach `articleKey`.
     public func corrections() throws -> [String: Department] { try db.read(Self.corrections) }
 
-    private static func corrections(_ db: Database) throws -> [String: Department] {
+    static func corrections(_ db: Database) throws -> [String: Department] {
         try Row.fetchAll(db, sql: "SELECT * FROM correction").reduce(into: [:]) {
             $0[$1["articleKey"]] = Department(rawValue: $1["department"])
         }
@@ -52,21 +52,30 @@ extension ListStore {
     // MARK: - Beobachten
 
     public func articleData() -> AsyncValueObservation<ArticleData> {
-        ValueObservation.tracking { db in
-            var data = ArticleData()
-            data.knownNames = try String.fetchAll(db, sql: """
-                SELECT name FROM item WHERE listID IN (
-                    SELECT id FROM list WHERE accountID IS NULL OR accountID = (SELECT accountID FROM engine WHERE scope = 'private'))
-                GROUP BY articleKey ORDER BY articleKey
-                """)
-            data.corrections = try Self.corrections(db)
-            for row in try Row.fetchAll(db, sql: "SELECT * FROM usage") {
-                data.usage[row["articleKey"]] = ArticleUsage(
-                    name: row["name"], count: row["count"], lastBought: row["lastBought"],
-                    quantity: Quantity(stored: row["amount"], unit: row["unit"]))
-            }
-            return data
-        }.removeDuplicates().values(in: db)
+        ValueObservation.tracking(Self.articleData).removeDuplicates().values(in: db)
+    }
+
+    private static func articleData(_ db: Database) throws -> ArticleData {
+        var data = ArticleData()
+        data.knownNames = try String.fetchAll(db, sql: """
+            SELECT name FROM item WHERE listID IN (
+                SELECT id FROM list WHERE accountID IS NULL OR accountID = (SELECT accountID FROM engine WHERE scope = 'private'))
+            GROUP BY articleKey ORDER BY articleKey
+            """)
+        data.corrections = try Self.corrections(db)
+        for row in try Row.fetchAll(db, sql: "SELECT * FROM usage") {
+            data.usage[row["articleKey"]] = ArticleUsage(
+                name: row["name"], count: row["count"], lastBought: row["lastBought"],
+                quantity: Quantity(stored: row["amount"], unit: row["unit"]))
+        }
+        return data
+    }
+
+    /// Einmaliger Stand für Kurzbefehle. Die App selbst beobachtet `articleData()`.
+    public func library() throws -> ArticleLibrary {
+        let data = try db.read(Self.articleData)
+        return ArticleLibrary(catalog: try Catalog.bundled().items)
+            .updated(knownNames: data.knownNames, corrections: data.corrections, usage: data.usage)
     }
 
     /// Katalog samt Artikelwissen dieses Geräts, neu mit jeder Änderung daran. Gebaut außerhalb des Hauptthreads.
@@ -167,11 +176,18 @@ extension ListStore {
 
     /// Hakt alle Einträge einer Kachel ab, jeweils nur in der angezeigten Runde.
     public func check(_ items: [Item]) throws {
-        try change(items) { state, shown in if state.round == shown.round, state.isOpen { state.check() } }
+        try change(items.map(ItemMark.init), Self.check)
+    }
+
+    /// Dasselbe für Knöpfe im Widget, die womöglich einen alten Stand zeigen.
+    public func check(_ marks: [ItemMark]) throws { try change(marks, Self.check) }
+
+    private static func check(_ state: inout ItemState, inRound round: Int) {
+        if state.round == round, state.isOpen { state.check() }
     }
 
     public func delete(_ items: [Item]) throws {
-        try change(items) { state, shown in if state.round == shown.round { state.delete() } }
+        try change(items.map(ItemMark.init)) { state, round in if state.round == round { state.delete() } }
     }
 
     /// Macht `check` oder `delete` rückgängig. Ein versehentlicher Haken zählt nicht als Kauf.
@@ -241,13 +257,13 @@ extension ListStore {
         }
     }
 
-    private func change(_ items: [Item], _ body: (_ state: inout ItemState, _ shown: ItemState) -> Void) throws {
+    private func change(_ marks: [ItemMark], _ body: (_ state: inout ItemState, _ shownRound: Int) -> Void) throws {
         try db.write { db in
-            for item in items {
-                try Self.requireWritable(db, item.listID)
-                guard var current = try Item.fetchOne(db, key: ["listID": item.listID, "id": item.id]) else { continue }
+            for mark in marks {
+                try Self.requireWritable(db, mark.listID)
+                guard var current = try Item.fetchOne(db, key: ["listID": mark.listID, "id": mark.itemID]) else { continue }
                 let before = current.state
-                body(&current.state, item.state)
+                body(&current.state, mark.round)
                 current.state = current.state.clamped.sanitized(fallback: before)
                 if current.state != before { try current.update(db) }
             }

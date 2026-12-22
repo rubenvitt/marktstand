@@ -20,15 +20,5 @@ extension ListEntry {
     }
 }
 
-extension Artwork {
-    static func of(_ source: ArtworkSource?) -> Artwork {
-        switch source {
-        case .catalog(let id): .seed(id) ?? .placeholder
-        case .drawn(let svg): .svg(svg) ?? .placeholder
-        case nil: .placeholder
-        }
-    }
-}
-
 /// „1 Artikel“ und „6 Artikel“ lauten gleich, nur die Null braucht Worte.
 func countText(_ count: Int) -> String { count == 0 ? "Noch nichts drauf" : "\(count) Artikel" }

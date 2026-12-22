@@ -7,6 +7,8 @@ public enum StoreError: Error {
     case notFound
     /// Eine neuere App-Version hat die Datenbank bereits umgebaut.
     case databaseTooNew
+    /// Nur für Erweiterungen: Die App hat die Datenbank noch nicht angelegt oder nach einer Aktualisierung noch nicht umgebaut.
+    case databaseNotReady
 }
 
 public struct LogEntry: Identifiable, Hashable, Sendable {
@@ -40,6 +42,9 @@ public final class ListStore: Sendable {
         try Self.migrator.migrate(pool)
         db = pool
     }
+
+    /// Nur für `openExisting`: ohne Migration.
+    init(existing db: any DatabaseWriter) { self.db = db }
 
     /// App Group, ersatzweise der Container der App (unsignierter Simulator).
     public static func open(appGroup: String) throws -> ListStore {

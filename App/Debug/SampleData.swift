@@ -5,11 +5,17 @@ import MarktstandStore
 
 /// Eigene Datenbank und erfundene Einkäufe für UI-Tests und Bildschirmfotos.
 /// `-testStore <Name>` öffnet sie, `-resetStore YES` leert sie vorher, `-sample gross|dicht|leer|doppelt|listen` füllt sie, `-samplePrices YES` ergänzt Preise.
+/// Der Name `widget` nimmt die echte Datenbank der App Group, nur sie sehen auch die Widgets. Also nur im Simulator.
 enum SampleData {
     static func openTestStore() throws -> ListStore? {
         let defaults = UserDefaults.standard
         guard let name = defaults.string(forKey: "testStore") else { return nil }
-        let directory = URL.applicationSupportDirectory.appending(path: "Test-\(name)")
+        var directory = URL.applicationSupportDirectory.appending(path: "Test-\(name)")
+        #if os(iOS) && targetEnvironment(simulator)
+        if name == "widget", let shared = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroup) {
+            directory = shared.appending(path: "Database")
+        }
+        #endif
         if defaults.bool(forKey: "resetStore") {
             try? FileManager.default.removeItem(at: directory)
             defaults.removeObject(forKey: ListStore.showsPricesKey)

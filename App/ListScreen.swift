@@ -64,6 +64,7 @@ struct ListScreen: View {
         }
         .task { await observeItems() }
         .onChange(of: library.version) { refresh() }
+        .onChange(of: model.requestedTrip) { startRequestedTrip() }
         .onChange(of: scenePhase) { old, new in
             // Nur echte Rückkehr zählt als Öffnen, nicht ein kurzer Blick ins Kontrollzentrum.
             if old == .background || new == .background { if !isTyping, recents == nil { arrange() } }
@@ -445,8 +446,9 @@ struct ListScreen: View {
                 items = new
                 refresh()
                 if isFirst {
-                    trip = StoredTrip.load(for: list.id).flatMap { $0.isActive && $0.isRecent ? $0 : nil }
+                    trip = StoredTrip.active(for: list.id)
                     arrange()
+                    startRequestedTrip()
                 }
             }
         } catch {
@@ -514,6 +516,16 @@ struct ListScreen: View {
         new.isDense = arrangement.isDense
         StoredTrip.save(new)
         withAnimation(.easeInOut(duration: 0.2)) { trip = new }
+    }
+
+    /// „Einkauf starten“ über Siri. Vor dem Laden der Artikel gälten alte Haken als Teil dieses Einkaufs.
+    private func startRequestedTrip() {
+        guard model.requestedTrip == list.id, items != nil else { return }
+        model.requestedTrip = nil
+        editing = nil
+        guard trip == nil, !sections.isEmpty else { return }
+        closeEntry()
+        startTrip()
     }
 
     private func endTrip() {

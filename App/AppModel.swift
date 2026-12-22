@@ -11,7 +11,13 @@ final class AppModel {
     let cloud: (transport: CloudKitTransport, coordinator: SyncCoordinator)?
     /// Bilder und Abteilungen für unbekannte Artikel, siehe docs/schluessel.md.
     let smart: SmartQueue
+    /// Startet mit dem Abgleich beim Öffnen, fertig nach dem ersten.
+    private let starting: Task<Void, Never>?
     var message: String?
+    /// Von Siri oder einem Widget gewünschte Liste, bis `RootView` sie zeigt.
+    var requestedList: String?
+    /// Liste, deren Einkauf beginnen soll, sobald ihre Artikel geladen sind.
+    var requestedTrip: String?
     /// Katalog samt eigenen Artikeln, Korrekturen und Käufen. `nil` nur in den ersten Millisekunden.
     private(set) var library: ArticleLibrary?
     /// Nach `articleKey`, auch wenn die Anzeige ausgeschaltet ist.
@@ -27,27 +33,29 @@ final class AppModel {
 
     init() throws {
         #if DEBUG
-        store = try SampleData.openTestStore() ?? ListStore.open(appGroup: "group.dev.rubeen.marktstand")
+        store = try SampleData.openTestStore() ?? ListStore.open(appGroup: appGroup)
         #else
-        store = try ListStore.open(appGroup: "group.dev.rubeen.marktstand")
+        store = try ListStore.open(appGroup: appGroup)
         #endif
         showsPrices = UserDefaults.standard.object(forKey: ListStore.showsPricesKey) as? Bool ?? true
         #if targetEnvironment(simulator)
         // shortcut: Unsignierte Builds stürzen bei `CKContainer` ab. Für iCloud im Simulator einen signierten Build unterscheiden.
         cloud = nil
         canStartWithoutCloud = true
+        starting = nil
         #else
         let transport = CloudKitTransport(containerIdentifier: "iCloud.dev.rubeen.marktstand")
         let coordinator = SyncCoordinator(store: store, transport: transport)
         cloud = (transport, coordinator)
+        starting = Task { await coordinator.start() }
         #endif
         let store = store
         smart = SmartQueue(
             store: store, coordinator: cloud?.coordinator,
             corrections: { (try? store.corrections()) ?? [:] }, icon: { Artwork.seedTexts[$0] })
-        if let coordinator = cloud?.coordinator {
+        if let starting {
             Task {
-                await coordinator.start()
+                await starting.value
                 canStartWithoutCloud = true
             }
             Task {
@@ -57,7 +65,42 @@ final class AppModel {
         }
         Task { await observeArticles() }
         Task { await observePrices() }
+        Task { await observeGlance() }
+        ListStore.onExternalChange { Task { try? await store.refreshAfterExternalChange() } }
         checkAccount()
+    }
+
+    /// Lädt Widgets neu, sobald sich etwas ändert, das sie zeigen, auch durch den Abgleich.
+    private func observeGlance() async {
+        var isFirst = true
+        do {
+            for try await _ in store.glanceChanges() {
+                // Beim Start im Hintergrund hat sich noch nichts geändert, und dort kostet es das Tagesbudget.
+                if !isFirst || UIApplication.shared.applicationState != .background { reloadWidgets() }
+                isFirst = false
+                MarktstandShortcuts.updateAppShortcutParameters()
+            }
+        } catch {
+            store.addLog("Widgets folgen den Listen nicht mehr", error: error)
+        }
+    }
+
+    /// Schreibt für Siri oder ein Widget und gleicht sofort ab, auch wenn iOS die App nur dafür im Hintergrund gestartet hat.
+    func performIntent<T>(_ action: (ListStore) throws -> T) throws -> T {
+        let application = UIApplication.shared
+        var identifier = UIBackgroundTaskIdentifier.invalid
+        func end() {
+            application.endBackgroundTask(identifier)
+            identifier = .invalid
+        }
+        identifier = application.beginBackgroundTask { end() }
+        let result = Result { try action(store) }
+        Task {
+            await starting?.value
+            await cloud?.coordinator.syncNow()
+            end()
+        }
+        return try result.get()
     }
 
     private func observeArticles() async {
@@ -100,8 +143,10 @@ final class AppModel {
     }
 
     func sync() {
-        guard let cloud else { return }
         Task {
+            // Haken aus dem Widget, während die App angehalten war.
+            try? await store.refreshAfterExternalChange()
+            guard let cloud else { return }
             await cloud.coordinator.syncNow()
             // Inzwischen kann die App im Hintergrund sein, dann soll kein bezahlter Aufruf mehr beginnen.
             if UIApplication.shared.applicationState != .background { await smart.start() }

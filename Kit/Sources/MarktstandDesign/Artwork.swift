@@ -24,6 +24,20 @@ extension IconColor {
     }
 }
 
+extension IconColor {
+    /// Deckkraft in Weiß, wo das System alles einfarbig zeichnet (getönte Widgets, Sperrbildschirm). Helles bleibt am deutlichsten.
+    var monochromeOpacity: Double {
+        let hex = palette.light
+        let luminance = 0.299 * Double(hex >> 16 & 0xFF) + 0.587 * Double(hex >> 8 & 0xFF) + 0.114 * Double(hex & 0xFF)
+        return 0.3 + 0.7 * luminance / 255
+    }
+}
+
+extension EnvironmentValues {
+    /// Bilder in Abstufungen von Weiß statt in Farbe.
+    @Entry public var isMonochrome = false
+}
+
 /// Fertig umgerechnetes Bild. Unveränderlich und zwischengespeichert, beim Scrollen wird nichts neu geparst.
 public final class Artwork: Equatable, Sendable {
     static let viewBox: CGFloat = 96
@@ -35,6 +49,14 @@ public final class Artwork: Equatable, Sendable {
     public init(_ icon: VectorIcon) {
         layers = icon.shapes.map { (Path($0.commands), $0.color, $0.opacity) }
         bounds = layers.reduce(CGRect.null) { $0.union($1.path.boundingRect) }
+    }
+
+    /// Nur was nicht verdeckt ist: Durchscheinende Flächen dürfen sich nicht überlagern, sonst verschwände Dunkles auf Hellem.
+    /// Mischmodi wie `.copy` löschen beim Zeichnen von Widgets auch neben der Form.
+    var visibleLayers: [(path: Path, color: IconColor)] {
+        layers.indices.map { index in
+            (layers[(index + 1)...].reduce(layers[index].path) { $0.subtracting($1.path) }, layers[index].color)
+        }
     }
 
     // NSCache ist selbst threadsicher.
@@ -100,6 +122,7 @@ public struct ItemImage: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.department) private var department
+    @Environment(\.isMonochrome) private var isMonochrome
     let artwork: Artwork
     let scale: CGFloat
     let state: ItemContent.State
@@ -117,9 +140,13 @@ public struct ItemImage: View {
 
     /// Sichtbare Ware so groß, wie sie in `box` passt.
     init(_ item: ItemContent, fitting box: CGSize) {
-        let bounds = item.artwork.bounds
-        artwork = item.artwork
-        state = item.state
+        self.init(item.artwork, fitting: box, state: item.state)
+    }
+
+    public init(_ artwork: Artwork, fitting box: CGSize, state: ItemContent.State = .listed) {
+        let bounds = artwork.bounds
+        self.artwork = artwork
+        self.state = state
         scale = min(box.width / max(bounds.width, 1), box.height / max(bounds.height, 1))
     }
 
@@ -150,6 +177,12 @@ public struct ItemImage: View {
             context.translateBy(x: 1, y: 1)
             context.scaleBy(x: scale, y: scale)
             context.translateBy(x: -artwork.bounds.minX, y: -artwork.bounds.minY)
+            if isMonochrome, fill == nil {
+                for layer in artwork.visibleLayers {
+                    context.fill(layer.path, with: .color(.white.opacity(layer.color.monochromeOpacity)))
+                }
+                return
+            }
             for layer in artwork.layers {
                 context.opacity = fill == nil ? layer.opacity : 1
                 context.fill(layer.path, with: .color((fill ?? layer.color.palette).color(for: colorScheme)))
