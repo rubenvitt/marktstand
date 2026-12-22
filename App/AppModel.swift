@@ -34,19 +34,21 @@ final class AppModel {
         let transport = CloudKitTransport(containerIdentifier: "iCloud.dev.rubeen.marktstand")
         let coordinator = SyncCoordinator(store: store, transport: transport)
         cloud = (transport, coordinator)
-        Task {
-            await coordinator.start()
-            canStartWithoutCloud = true
-        }
-        Task {
-            try? await Task.sleep(for: .seconds(4))
-            canStartWithoutCloud = true
-        }
         #endif
         let store = store
         smart = SmartQueue(
             store: store, coordinator: cloud?.coordinator,
             corrections: { (try? store.corrections()) ?? [:] }, icon: { Artwork.seedTexts[$0] })
+        if let coordinator = cloud?.coordinator {
+            Task {
+                await coordinator.start()
+                canStartWithoutCloud = true
+            }
+            Task {
+                try? await Task.sleep(for: .seconds(4))
+                canStartWithoutCloud = true
+            }
+        }
         Task { await observeArticles() }
         checkAccount()
     }
