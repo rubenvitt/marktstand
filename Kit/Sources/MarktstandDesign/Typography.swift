@@ -107,7 +107,7 @@ struct FittingName: View {
 
 extension String {
     /// Setzt weiche Trennstellen nach deutschen Regeln: `Text` trennt von sich aus nicht.
-    var softHyphenated: String {
+    public var softHyphenated: String {
         let locale = Locale(identifier: "de_DE") as CFLocale
         let result = NSMutableString(string: self)
         var limit = result.length

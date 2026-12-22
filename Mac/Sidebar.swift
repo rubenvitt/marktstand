@@ -96,7 +96,7 @@ struct Sidebar: View {
     private var footer: some View {
         VStack(alignment: .leading, spacing: 10) {
             if let notice = window.model.cloudNotice {
-                Label(notice, systemImage: "icloud.slash").font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Label(notice, systemImage: "icloud.slash").font(.caption).foregroundStyle(.secondary)
             }
             Button("Neue Liste", systemImage: "plus") { window.isCreatingList = true }.buttonStyle(.plain)
         }

@@ -27,7 +27,11 @@ struct MainWindow: View {
         self.model = model
         self.lists = lists
         _listID = listID
-        _window = State(initialValue: ListWindow(model))
+        let window = ListWindow(model)
+        #if DEBUG
+        window.isInspectorShown = UserDefaults.standard.bool(forKey: "inspector")
+        #endif
+        _window = State(initialValue: window)
     }
 
     private var list: ShoppingList? { lists.list(listID) }
@@ -46,12 +50,11 @@ struct MainWindow: View {
                 }
             }
             .frame(minWidth: 420, minHeight: 380)
-            .toolbar { toolbar }
+            .inspector(isPresented: $window.isInspectorShown) {
+                ItemInspector(window: window).inspectorColumnWidth(min: 260, ideal: 290, max: 380).toolbar { toolbar }
+            }
         }
-        .inspector(isPresented: $window.isInspectorShown) {
-            ItemInspector(window: window).inspectorColumnWidth(min: 260, ideal: 290, max: 380)
-        }
-        .searchable(text: $window.search, placement: .toolbar, prompt: "In dieser Liste")
+        .searchable(text: $window.search, placement: .toolbarPrincipal, prompt: "In dieser Liste")
         .searchFocused($focus, equals: .search)
         .navigationTitle(window.list?.state.name ?? "Marktstand")
         .toolbar(removing: .title)
@@ -59,7 +62,7 @@ struct MainWindow: View {
         .focusedSceneValue(\.listSelection, $listID)
         .messageAlert(model, isCovered: !appearsActive)
         .onAppear {
-            window.isInspectorShown = showsInspector
+            if showsInspector { window.isInspectorShown = true }
             focus = .list
         }
         .onChange(of: window.isInspectorShown) { showsInspector = window.isInspectorShown }

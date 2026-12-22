@@ -5,14 +5,13 @@ struct SettingsWindow: View {
 
     var body: some View {
         TabView {
-            Tab("Allgemein", systemImage: "gearshape") { GeneralSettings() }
-            Tab("Preise", systemImage: "eurosign.circle") { Form { PriceSettings(model: model) }.formStyle(.grouped) }
+            Tab("Allgemein", systemImage: "gearshape") { GeneralSettings().frame(height: 250) }
+            Tab("Preise", systemImage: "eurosign.circle") { Form { PriceSettings(model: model) }.formStyle(.grouped).frame(height: 170) }
             Tab("Bilder und Abteilungen", systemImage: "paintbrush") {
-                SmartSettingsView(store: model.store, queue: model.smart).formStyle(.grouped)
+                SmartSettingsView(store: model.store, queue: model.smart).formStyle(.grouped).frame(height: 560)
             }
         }
         .frame(width: 540)
-        .frame(minHeight: 260, maxHeight: 620)
     }
 }
 

@@ -3,7 +3,7 @@ import AppKit
 import SwiftUI
 
 /// Bedient die App von innen, für Bildschirmfotos und zum Ausprobieren ohne Berechtigung für Bedienungshilfen.
-/// `-appearance dark|light`, `-windowSize 900x600`, `-script "type tom; key down; key return; wait 300; dump"`.
+/// `-appearance dark|light`, `-inspector YES`, `-windowSize 900x600`, `-script "type tom; key down; key return; wait 300; dump"`.
 /// Nur zusammen mit `-testStore`.
 @MainActor enum DebugScript {
     static weak var window: ListWindow?
@@ -42,14 +42,21 @@ import SwiftUI
             key(characters, code, flags)
         case "focus": window?.focusRequest = value == "entry" ? .entry : value == "search" ? .search : .list
         case "select": window?.select(window?.entries.first { $0.name == value }?.id)
+        case "undo": window?.undoManager?.undo()
+        case "redo": window?.undoManager?.redo()
         case "inspector": window?.isInspectorShown = true
         case "drop": _ = window?.drop([.text(value.replacing("|", with: "\n"))], on: .other)
-        case "settings": openSettings?()
+        case "settings":
+            openSettings?()
+            guard let tab = Int(value) else { return }
+            try? await Task.sleep(for: .milliseconds(500))
+            let toolbar = NSApp.windows.compactMap(\.toolbar).first { $0.items.count == 3 && $0.selectedItemIdentifier != nil }
+            if let item = toolbar?.items[tab] { NSApp.sendAction(item.action!, to: item.target, from: item) }
         case "quick": QuickPanel.toggle()
         case "menubar":
             let button = NSApp.windows.lazy.compactMap { statusButton(in: $0.contentView) }.first
             button?.performClick(nil)
-        case "windows": for window in NSApp.windows where window.isVisible { print("WINDOW", window.windowNumber, type(of: window), window.title) }
+        case "windows": for window in NSApp.windows where window.isVisible { print("WINDOW", window.windowNumber, type(of: window), window.title, window.frame.size, "min", window.contentMinSize) }
         // Über die Ausgabe statt in eine Datei: Den Container der App darf das Terminal nicht ohne Rückfrage lesen.
         case "shot":
             for window in NSApp.windows where window.isVisible && window.frame.width > 200 {
@@ -59,7 +66,7 @@ import SwiftUI
             }
         case "dump":
             let names = window?.entries.map { "\($0.department.rawValue):\($0.name)=\($0.detail)" }.joined(separator: " | ") ?? "-"
-            print("DUMP", names, "· Auswahl", window?.selected.map(\.name) ?? [], "· Text", window?.entry.text ?? "", "· Undo", window?.undoManager?.undoActionName ?? "-", "· Fokus", type(of: NSApp.keyWindow?.firstResponder as Any))
+            print("DUMP", names, "· Inspector", window?.isInspectorShown ?? false, "· Auswahl", window?.selected.map(\.name) ?? [], "· Text", window?.entry.text ?? "", "· Undo", window?.undoManager?.undoActionName ?? "-", "· Fokus", NSApp.keyWindow?.firstResponder.map { "\(type(of: $0))" } ?? "kein Fenster")
         case "quit": NSApp.terminate(nil)
         default: print("Unbekannt:", command)
         }
@@ -72,12 +79,14 @@ import SwiftUI
     ]
 
     private static func key(_ characters: String, _ code: UInt16, _ flags: NSEvent.ModifierFlags = []) {
-        guard let window = NSApp.keyWindow ?? main else { return }
+        guard let window = NSApp.keyWindow ?? NSApp.windows.first(where: { $0 is QuickPanel && $0.isVisible }) ?? main else { return }
         for type in [NSEvent.EventType.keyDown, .keyUp] {
             guard let event = NSEvent.keyEvent(
                 with: type, location: .zero, modifierFlags: flags, timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
                 context: nil, characters: characters, charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code)
             else { continue }
+            // Ohne aktives Fenster, etwa bei gesperrtem Bildschirm, erreichen Kürzel das Menü sonst nicht.
+            if type == .keyDown, flags.contains(.command), NSApp.mainMenu?.performKeyEquivalent(with: event) == true { return }
             NSApp.sendEvent(event)
         }
     }

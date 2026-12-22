@@ -31,6 +31,8 @@ final class ListWindow {
     var renaming: String?
 
     @ObservationIgnored weak var undoManager: UndoManager?
+    /// Speichert die unfertige Eingabe im Inspector. Muss vor Abhaken und Löschen laufen: Danach gespeichert, holte sie den Artikel zurück.
+    @ObservationIgnored var openForm: (itemID: String, commit: () -> Void)?
     /// Rahmen der Kacheln für die Pfeiltasten. Ändern sich beim Scrollen und sollen nichts neu zeichnen.
     @ObservationIgnored var frames: [String: CGRect] = [:]
     @ObservationIgnored private var generated: (listID: String, articles: GeneratedArticles)?
@@ -209,6 +211,7 @@ final class ListWindow {
 
     func check(_ entries: [ListEntry]) {
         guard !entries.isEmpty else { return }
+        openForm?.commit()
         change("Abhaken") { store, _ in try store.check(entries.flatMap(\.items)) }
         AccessibilityNotification.Announcement("\(names(entries)) abgehakt").post()
     }
@@ -217,6 +220,7 @@ final class ListWindow {
 
     func delete(_ items: [Item]) {
         guard !items.isEmpty else { return }
+        openForm?.commit()
         change("Löschen") { store, _ in try store.delete(items) }
     }
 

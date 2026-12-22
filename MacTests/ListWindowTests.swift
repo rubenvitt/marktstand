@@ -60,6 +60,21 @@ struct ListWindowTests {
         #expect(window.selection == [order[1].id])
     }
 
+    @Test func deletingSavesTheOpenFormFirst() async throws {
+        step { window.add(text: "Milch") }
+        try await wait(forNames: ["Milch"])
+        let item = window.entries[0].items[0]
+        window.openForm = (item.id, {
+            var state = item.state
+            state.note = "frisch"
+            window.update(item, to: state)
+        })
+        step { window.delete(window.entries) }
+        try await wait(forNames: [])
+        undo.undo()
+        try await wait(forNames: ["Milch"])
+    }
+
     @Test func droppingOnAnotherDepartmentCorrectsAndUndoes() async throws {
         step { window.add(text: "Milch") }
         try await wait(forNames: ["Milch"])

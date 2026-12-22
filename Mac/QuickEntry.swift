@@ -11,9 +11,10 @@ final class EntryModel {
             guard text != oldValue else { return }
             highlighted = nil
             // Sofort, damit nach dem Hinzufügen kein alter Vorschlag stehen bleibt.
-            if text.isEmpty { draft = EntryDraft() }
+            if text.isEmpty { (draft, selection) = (EntryDraft(), nil) }
         }
     }
+    var selection: TextSelection?
     private(set) var draft = EntryDraft()
     /// Mit den Pfeiltasten gewählter Vorschlag.
     private(set) var highlighted: Int?
@@ -25,6 +26,12 @@ final class EntryModel {
         guard !Task.isCancelled else { return }
         draft = result
         if let highlighted, highlighted >= draft.suggestions.count { self.highlighted = nil }
+    }
+
+    /// Setzt die Schreibmarke ans Ende, sonst wählte AppKit beim Fokussieren alles aus und der nächste Buchstabe ersetzte den ersten.
+    func append(_ characters: String) {
+        text += characters
+        selection = TextSelection(insertionPoint: text.endIndex)
     }
 
     func moveHighlight(by offset: Int) {
@@ -54,7 +61,7 @@ struct EntryField: View {
         HStack(spacing: 10) {
             Image(systemName: "plus").font(.system(size: 16, weight: .semibold)).accessibilityHidden(true)
             // Senkrecht, sonst machte das Feld aus einer eingefügten Liste eine einzige Zeile.
-            TextField("Was fehlt?", text: $entry.text, prompt: Text("Was fehlt? „2 l Milch, Eier, Brot“"), axis: .vertical)
+            TextField("Was fehlt?", text: $entry.text, selection: $entry.selection, prompt: Text("Was fehlt? „2 l Milch, Eier, Brot“"), axis: .vertical)
                 .textFieldStyle(.plain)
                 .font(.system(size: 17, weight: entry.text.isEmpty ? .regular : .medium))
                 .lineLimit(1...5)

@@ -183,7 +183,12 @@ private struct ItemForm: View {
         .onChange(of: draft.price.dateInput) { commit() }
         .onChange(of: item) { draft.rebase(on: item, prices: window.model.prices, library: library) }
         .onChange(of: window.model.prices) { draft.rebase(on: item, prices: window.model.prices, library: library) }
-        .onDisappear(perform: commit)
+        .onAppear { window.openForm = (item.id, commit) }
+        .onDisappear {
+            commit()
+            // Das Formular des nächsten Artikels kann schon da sein.
+            if window.openForm?.itemID == item.id { window.openForm = nil }
+        }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in commit() }
     }
 

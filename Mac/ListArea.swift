@@ -97,10 +97,10 @@ private struct ListKeys: ViewModifier {
         return .handled
     }
 
-    /// Wer einfach lostippt, will etwas hinzufügen. Beim Fokussieren wählt AppKit alles aus, deshalb erst danach einsetzen.
+    /// Wer einfach lostippt, will etwas hinzufügen.
     private func type(_ characters: String) {
+        window.entry.append(characters)
         focus.wrappedValue = .entry
-        DispatchQueue.main.async { (NSApp.keyWindow?.firstResponder as? NSTextView)?.insertText(characters, replacementRange: NSRange(location: NSNotFound, length: 0)) }
     }
 }
 
@@ -125,13 +125,15 @@ private struct Shelf: View {
             if index == 0 { ListHeader(window: window, zoom: zoom) }
             layout {
                 label.frame(width: isWide ? 168 * zoom : nil, alignment: .leading)
-                TileGrid(minimum: (window.isDense ? 196 : 164) * zoom) {
+                TileGrid(minimum: (window.isDense ? 216 : 172) * zoom) {
                     ForEach(section.entries) { entry in
                         Tile(window: window, entry: entry, zoom: zoom, isFocused: isFocused, focusList: focusList)
                             .id(entry.id)
                             .transition(Motion.itemGrowth(reduceMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion))
                     }
                 }
+                // Schmal stehen die Bilder bündig unter dem Namen der Abteilung.
+                .padding(.leading, isWide ? 0 : -8)
             }
             .padding(.top, index == 0 ? 14 : slope * 0.6 + 14)
             .padding(.bottom, 18)
@@ -266,7 +268,7 @@ struct TileGrid: Layout {
         for start in stride(from: 0, to: subviews.count, by: columns) {
             let row = subviews[start..<min(start + columns, subviews.count)]
             let height = row.map { $0.sizeThatFits(ProposedViewSize(width: column, height: nil)).height }.max() ?? 0
-            for index in row.indices { frames.append(CGRect(x: CGFloat(index - start) * (column + spacing), y: y, width: column, height: height)) }
+            for position in 0..<row.count { frames.append(CGRect(x: CGFloat(position) * (column + spacing), y: y, width: column, height: height)) }
             y += height + spacing
         }
         return frames
@@ -340,11 +342,14 @@ struct Tile: View {
 
     private func text(_ content: ItemContent, name: CGFloat, detail: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text(content.name)
-                .font(.system(size: name * zoom, weight: .bold))
-                .fontWidth(.condensed)
-                .lineLimit(2)
-                .minimumScaleFactor(0.85)
+            // Erst etwas kleiner, dann mit Silbentrennung umbrechen, nie abschneiden.
+            ViewThatFits(in: .horizontal) {
+                ForEach([1, 0.9], id: \.self) { scale in
+                    Text(content.name).font(.system(size: name * zoom * scale, weight: .bold)).lineLimit(1)
+                }
+                Text(content.name.softHyphenated).font(.system(size: name * zoom * 0.9, weight: .bold)).fixedSize(horizontal: false, vertical: true)
+            }
+            .fontWidth(.condensed)
             // In dicht steht der Preis nur je Abteilung und gesamt.
             let details = [content.quantity, window.isDense ? nil : content.price].compactMap(\.self).filter { !$0.isEmpty }
             if !details.isEmpty { Text(details.joined(separator: " · ")).font(.system(size: detail * zoom, weight: .medium)).lineLimit(2) }
