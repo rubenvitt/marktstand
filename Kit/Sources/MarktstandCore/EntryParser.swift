@@ -59,23 +59,39 @@ private func parseEntry(_ text: String, isKnown: (String) -> Bool) -> ParsedEntr
     guard !rest.isEmpty else { return ParsedEntry(name: text) }
 
     var entry = ParsedEntry(name: rest, note: notes.joined(separator: ", "))
-    // Steckt im Rest noch eine Menge („6 x 1,5 l Wasser“), ist unklar, welche gemeint ist.
-    if !isKnown(rest), let (name, quantity) = splitQuantity(rest), isKnown(name) || splitQuantity(name) == nil {
+    if isKnown(rest) { return entry }
+    if let (name, quantity, size) = splitMultipack(rest) {
+        entry.name = name
+        entry.quantity = quantity
+        entry.note = ([size] + notes).joined(separator: ", ")
+        return entry
+    }
+    // Steckt im Rest noch eine Menge („6 Cola 1,5 l“), ist unklar, welche gemeint ist.
+    if let (name, quantity) = splitQuantity(rest), isKnown(name) || splitQuantity(name) == nil {
         entry.name = name
         entry.quantity = quantity
     }
     return entry
 }
 
+/// „6 x 1,5 l Wasser“ → 6, „je 1,5 l“
+private func splitMultipack(_ text: String) -> (name: String, quantity: Quantity, size: String)? {
+    guard let match = text.wholeMatch(of: /([1-9][0-9]?)\s*[xX×]\s*([0-9½¼¾].*)/), let count = Decimal(string: String(match.1)),
+          let (name, size) = splitQuantity(String(match.2)), let unit = size.unit, measures.contains(unit),
+          splitQuantity(name) == nil
+    else { return nil }
+    return (name, Quantity(count), "je \(size.amount) \(unit)".replacingOccurrences(of: ".", with: ","))
+}
+
 private func splitQuantity(_ text: String) -> (name: String, quantity: Quantity)? {
-    if let match = text.wholeMatch(of: /(.*\p{L}.*?)\s+([0-9.,]+)\s*(\p{L}+\.?|×)/),
+    if let match = text.wholeMatch(of: /(.*\p{L}.*?)\s+([0-9.,\/½¼¾]+)\s*(\p{L}+\.?|×)/),
        let quantity = quantity(match.2, unit: match.3) {
         return (String(match.1), quantity)
     }
     let key = articleKey(for: text)
     if numberedNames.contains(where: { key == $0 || key.hasPrefix($0 + " ") }) { return nil }
 
-    if let match = text.wholeMatch(of: /([0-9.,]+)\s*(\p{L}+\.?|×)\s+(.*\p{L}.*)/),
+    if let match = text.wholeMatch(of: /([0-9.,\/½¼¾]+)\s*(\p{L}+\.?|×)\s+(.*\p{L}.*)/),
        let quantity = quantity(match.1, unit: match.2) {
         return (String(match.3), quantity)
     }
@@ -89,8 +105,8 @@ private func splitQuantity(_ text: String) -> (name: String, quantity: Quantity)
 
 private func quantity(_ number: Substring, unit: Substring) -> Quantity? {
     // „1.000 g“ ist mehrdeutig, deshalb hat ein Punkt höchstens zwei Nachkommastellen.
-    guard number.wholeMatch(of: /[0-9]{1,5}(,[0-9]{1,3}|\.[0-9]{1,2})?/) != nil,
-          let amount = Decimal(string: String(number.replacing(",", with: ".")), locale: Locale(identifier: "en_US_POSIX")),
+    guard fractions[number] != nil || number.wholeMatch(of: /[0-9]{1,5}(,[0-9]{1,3}|\.[0-9]{1,2})?/) != nil,
+          let amount = Decimal(string: fractions[number] ?? String(number.replacing(",", with: ".")), locale: Locale(identifier: "en_US_POSIX")),
           amount > 0
     else { return nil }
     let unit = unit.lowercased().trimmingCharacters(in: ["."])
@@ -100,6 +116,10 @@ private func quantity(_ number: Substring, unit: Substring) -> Quantity? {
 
 /// Namen, die mit einer Zahl beginnen, als `articleKey`. Weitere kommen über `isKnown` aus dem Katalog.
 private let numberedNames = ["7 up", "3 wetter taft", "5 minuten terrine", "4 kaese pizza"]
+
+private let fractions: [Substring: String] = [
+    "1/2": "0.5", "½": "0.5", "1/4": "0.25", "¼": "0.25", "3/4": "0.75", "¾": "0.75",
+]
 
 private let measures: Set<String> = ["g", "kg", "ml", "cl", "l"]
 
