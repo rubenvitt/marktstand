@@ -5,6 +5,8 @@ public struct ArticleIndex: Sendable {
     private struct Entry {
         let item: CatalogItem
         let terms: [[UInt8]]
+        /// Ab hier stehen Synonyme. „toma“ soll Tomaten vor Ketchup zeigen.
+        let firstSynonym: Int
     }
 
     private enum Match: Int {
@@ -16,7 +18,8 @@ public struct ArticleIndex: Sendable {
 
     public init(_ items: [CatalogItem]) {
         entries = items.map { item in
-            Entry(item: item, terms: ([item.name] + [item.plural].compactMap(\.self) + item.synonyms).map(searchBytes))
+            let names = [item.name] + [item.plural].compactMap(\.self)
+            return Entry(item: item, terms: (names + item.synonyms).map(searchBytes), firstSynonym: names.count)
         }
         // Namen gehen vor Synonymen anderer Artikel.
         var byKey: [String: CatalogItem] = [:]
@@ -38,11 +41,15 @@ public struct ArticleIndex: Sendable {
         let query = searchBytes(query)
         guard !query.isEmpty else { return [] }
 
-        var hits: [(item: CatalogItem, match: Match, usage: Int)] = []
+        var hits: [(item: CatalogItem, match: Match, usage: Int, isSynonym: Bool)] = []
         var misses: [Entry] = []
         for entry in entries {
-            if let match = entry.terms.compactMap({ Self.match(query, in: $0) }).min(by: { $0.rawValue < $1.rawValue }) {
-                hits.append((entry.item, match, usage[entry.item.id] ?? 0))
+            var best: (match: Match, term: Int)?
+            for (i, term) in entry.terms.enumerated() {
+                if let match = Self.match(query, in: term), match.rawValue < best?.match.rawValue ?? .max { best = (match, i) }
+            }
+            if let best {
+                hits.append((entry.item, best.match, usage[entry.item.id] ?? 0, best.term >= entry.firstSynonym))
             } else {
                 misses.append(entry)
             }
@@ -53,12 +60,13 @@ public struct ArticleIndex: Sendable {
             var rows = Array(repeating: Array(repeating: 0, count: query.count + allowedEdits + 1), count: 3)
             for entry in misses
             where entry.terms.contains(where: { Self.isTypo(query, in: $0, allowedEdits: allowedEdits, rows: &rows) }) {
-                hits.append((entry.item, .typo, usage[entry.item.id] ?? 0))
+                hits.append((entry.item, .typo, usage[entry.item.id] ?? 0, false))
             }
         }
         return hits.sorted {
-            ($0.match.rawValue, -$0.usage, $0.item.name.count, $0.item.name, $0.item.id)
-                < ($1.match.rawValue, -$1.usage, $1.item.name.count, $1.item.name, $1.item.id)
+            let (a, b) = ($0, $1)
+            return (a.match.rawValue, -a.usage, a.isSynonym ? 1 : 0, a.item.name.count, a.item.name, a.item.id)
+                < (b.match.rawValue, -b.usage, b.isSynonym ? 1 : 0, b.item.name.count, b.item.name, b.item.id)
         }
         .prefix(limit).map(\.item)
     }

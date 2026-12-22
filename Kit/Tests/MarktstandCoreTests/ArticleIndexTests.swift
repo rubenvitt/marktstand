@@ -37,6 +37,15 @@ struct ArticleIndexTests {
         #expect(index.search("mil", usage: usage).map(\.id) == ["milchreis", "milch", "haltbare-milch", "buttermilch"])
     }
 
+    @Test func nameBeatsSynonymOfSameKind() {
+        let index = ArticleIndex([
+            CatalogItem(id: "ketchup", name: "Ketchup", synonyms: ["Tomatenketchup"], department: .pantry),
+            CatalogItem(id: "tomatenmark", name: "Tomatenmark", department: .pantry),
+        ])
+        #expect(index.search("toma").map(\.id) == ["tomatenmark", "ketchup"])
+        #expect(index.search("toma", usage: ["ketchup": 1]).map(\.id) == ["ketchup", "tomatenmark"])
+    }
+
     @Test(arguments: ["Möh", "moeh", "moh", "MOHREN", "Moehren", "Mo\u{308}hren", "karot", "Mörhen", "Möhrne"])
     func findsCarrots(query: String) {
         #expect(index.search(query).first?.id == "moehren")
