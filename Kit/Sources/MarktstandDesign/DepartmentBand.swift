@@ -235,13 +235,13 @@ public struct FinishedDepartmentStrip: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .background { BandBackground(department: department, edge: edge, isLast: isLast) }
-        .department(department)
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits([.isButton, .isHeader])
         .accessibilityLabel("\(department.title), fertig")
         .accessibilityValue("\(count) im Korb, \(isExpanded ? "aufgeklappt" : "zugeklappt")")
         .accessibilityAction(named: isExpanded ? "Zuklappen" : "Aufklappen", toggle)
         .accessibilityAction(.default, toggle)
+        .background { BandBackground(department: department, edge: edge, isLast: isLast) }
+        .department(department)
     }
 }
