@@ -13,7 +13,7 @@ Von innen bedienen und fotografieren, ohne Bedienungshilfen (nur Debug, nur mit 
     build/Build/Products/Debug/Marktstand.app/Contents/MacOS/Marktstand -testStore Foto -resetStore YES -sample dicht -samplePrices YES \
       -appearance dark -windowSize 1280x860 -inspector YES -script "focus list; key right; dump; windows"
 
-`windows` nennt die Fenster-ID für `screencapture -l`, `shot` gibt ein selbst gerendertes PNG in Base64 aus. Dem fehlen Glas und Seitenleiste.
+`scripts/mac-photos.sh` macht so alle Bilder unter `docs/design/app/mac-*.png`, bei entsperrtem Bildschirm. `windows` nennt die Fenster-ID für `screencapture -l`, `shot` gibt ein selbst gerendertes PNG in Base64 aus. Dem fehlen Glas und Seitenleiste.
 
 ## Keine App Group
 
