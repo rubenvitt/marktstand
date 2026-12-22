@@ -43,7 +43,16 @@ jobs:
         env:
           ASC_KEY_ID: ${{ secrets.APPLE_API_KEY }}
           ASC_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER }}
-        run: scripts/testflight.sh
+        run: |
+          export BUILD_NUMBER="$(date -u +%Y%m%d.%H%M)"
+          echo "BUILD_NUMBER=$BUILD_NUMBER" >> "$GITHUB_ENV"
+          scripts/testflight.sh
+      # „Intern“ bekommt jeden Build von selbst. Externe Tester erst nach der Prüfung durch Apple.
+      - name: Öffentlicher Testgruppe geben
+        env:
+          ASC_KEY_ID: ${{ secrets.APPLE_API_KEY }}
+          ASC_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER }}
+        run: swift scripts/publish_beta.swift "$BUILD_NUMBER"
       - name: API-Key löschen
         if: always()
         run: rm -f "$ASC_KEY_PATH"
