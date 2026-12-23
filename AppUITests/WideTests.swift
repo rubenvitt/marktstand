@@ -162,6 +162,11 @@ final class WideTests: XCTestCase {
         attachScreenshot("zweites-fenster")
         XCTAssertGreaterThan(app.windows.count, 1)
         XCTAssertTrue(app.staticTexts["Baumarkt"].firstMatch.exists)
+        // ⌘1 gilt nur für das vordere Fenster.
+        app.typeKey("1", modifierFlags: .command)
+        XCTAssertTrue(item("Tomaten").waitForExistence(timeout: 5), "⌘1 wechselt die Liste im falschen Fenster")
+        app.typeKey("2", modifierFlags: .command)
+        XCTAssertTrue(item("Glühbirnen").waitForExistence(timeout: 5))
         // Das System stellt Fenster wieder her. Im Hintergrund hielte dieses jeden folgenden Test minutenlang auf.
         app.typeKey("w", modifierFlags: .command)
         sleep(2)

@@ -31,6 +31,8 @@ struct ListSidebar: View {
         }
         .listStyle(.sidebar)
         .navigationTitle("Listen")
+        // Neben Fensterknöpfen und Tasten bliebe von „Listen“ nur „L“.
+        .toolbar(removing: .title)
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
                 Button("Neue Liste", systemImage: "plus") { isCreating = true }

@@ -23,11 +23,13 @@ struct ListMenu: Equatable {
 }
 
 struct WindowMenu: Equatable {
+    /// Je Fenster eine andere, sonst gälten zwei Fenster mit denselben Listen als gleich und ⌘1 träfe das falsche.
+    let windowID: UUID
     var lists: [ShoppingList]
     let select: (String) -> Void
     let createList: () -> Void
 
-    static func == (lhs: WindowMenu, rhs: WindowMenu) -> Bool { lhs.lists == rhs.lists }
+    static func == (lhs: WindowMenu, rhs: WindowMenu) -> Bool { lhs.windowID == rhs.windowID && lhs.lists == rhs.lists }
 }
 
 extension FocusedValues {

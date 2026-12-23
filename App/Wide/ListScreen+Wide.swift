@@ -153,13 +153,17 @@ extension ListScreen {
         }
     }
 
+    private var panelHeight: CGFloat { max(160, visibleHeight - barSpace + 40) }
+    /// So viel brauchen drei Reihen Vorschläge in voller Höhe.
+    var hasFlatSuggestions: Bool { isWide && panelHeight < 400 }
+
     private func panel(@ViewBuilder content: () -> some View) -> some View {
         ScrollView { VStack(spacing: 0, content: content) }
             .scrollEdgeEffectHidden()
             .scrollBounceBehavior(.basedOnSize)
             .contentMargins(.top, 14, for: .scrollContent)
             // Darf in die Höhe der Symbolleiste ragen, deren Mitte leer ist: Quer lässt die Tastatur wenig übrig.
-            .frame(maxHeight: max(160, visibleHeight - barSpace + 40))
+            .frame(maxHeight: panelHeight)
             .fixedSize(horizontal: false, vertical: true)
             .clipShape(.rect(cornerRadius: 32))
             .shadow(color: .black.opacity(0.22), radius: 24, y: 8)

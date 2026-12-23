@@ -384,6 +384,7 @@ struct ListScreen: View {
             ownTitle: draft.requests.count > 1 ? "Alle \(draft.requests.count) hinzufügen"
                 : draft.offersOwn ? "„\(draft.requests.last?.name ?? "")“ hinzufügen" : nil,
             ownDepartment: draft.requests.last.map { library.department(for: $0.name) } ?? .other,
+            isFlat: hasFlatSuggestions,
             choose: { chosen in
                 guard let suggestion = draft.suggestions.first(where: { $0.id == chosen.id }) else { return }
                 add(draft.requests(choosing: suggestion))

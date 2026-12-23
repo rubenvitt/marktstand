@@ -14,6 +14,7 @@ struct RootView: View {
     @State private var showsLists = false
     @State private var columns = NavigationSplitViewVisibility.automatic
     @State private var compactColumn = NavigationSplitViewColumn.detail
+    @State private var menuID = UUID()
     @State private var isCreating = false
     @State private var generated: (listID: String, articles: GeneratedArticles)?
 
@@ -66,7 +67,7 @@ struct RootView: View {
                     } detail: {
                         ListScreen(model: model, list: current, library: library, columns: $columns) { showsLists = true }.id(current.id)
                     }
-                    .focusedSceneValue(\.windowMenu, WindowMenu(lists: lists, select: show) { isCreating = true })
+                    .focusedSceneValue(\.windowMenu, WindowMenu(windowID: menuID, lists: lists, select: show) { isCreating = true })
                     // Steht fest, sobald das Fenster eine Liste zeigt. Sonst wechselte es mit der Wahl in einem anderen Fenster.
                     .onChange(of: current.id, initial: true) { _, id in if windowListID == nil { windowListID = id } }
                 } else {
