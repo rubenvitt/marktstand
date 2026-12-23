@@ -43,6 +43,8 @@ final class WideTests: XCTestCase {
     func testAddCheckAndUndo() {
         launch(nil)
         field.tap()
+        // Auf einem frisch angelegten Simulator geht der allererste Tipp verloren, auch bei ruhigem Bildschirm.
+        if !app.buttons["Schließen"].waitForExistence(timeout: 3) { field.tap() }
         field.typeText("mil")
         wait("label == %@", "Milch", for: app.buttons["suggestion-first"])
         app.buttons["suggestion-first"].tap()
