@@ -15,6 +15,7 @@ public struct ArticleIndex: Sendable {
 
     private let entries: [Entry]
     private let itemsByKey: [String: CatalogItem]
+    private let spellings: [Spelling]
     /// Abteilung je Name ohne Leerzeichen: „Toiletten Papier“ und „Toilettenpapier“ sind für die Regeln gleich.
     let departmentsByWord: [String: Department]
     let departmentsBySound: [String: Department]
@@ -26,12 +27,23 @@ public struct ArticleIndex: Sendable {
         }
         // Namen gehen vor Synonymen anderer Artikel.
         var byKey: [String: CatalogItem] = [:]
+        var spellings: [Spelling] = []
         for names in [{ [$0.name] }, { [$0.plural].compactMap(\.self) }, \.synonyms] as [(CatalogItem) -> [String]] {
             for item in items {
-                for name in names(item) where byKey[articleKey(for: name)] == nil { byKey[articleKey(for: name)] = item }
+                for name in names(item) {
+                    let key = articleKey(for: name)
+                    guard byKey[key] == nil else { continue }
+                    byKey[key] = item
+                    spellings.append(Spelling(name, item: item))
+                }
             }
         }
+        for (name, heard) in heardSpellings {
+            guard let item = byKey[articleKey(for: name)] else { continue }
+            spellings += heard.map { Spelling(name, heard: $0, item: item) }
+        }
         itemsByKey = byKey
+        self.spellings = spellings
         departmentsByWord = Dictionary(
             byKey.map { ($0.key.replacingOccurrences(of: " ", with: ""), $0.value.department) }, uniquingKeysWith: { first, _ in first })
         departmentsBySound = MarktstandCore.departmentsBySound(departmentsByWord)
@@ -40,6 +52,11 @@ public struct ArticleIndex: Sendable {
     /// Genauer Treffer auf Name, Plural oder Synonym.
     public func item(named name: String) -> CatalogItem? {
         itemsByKey[articleKey(for: name)]
+    }
+
+    /// Name, den ein Vertipper meint, siehe `Spelling`. Auch ein Synonym, dann bleibt es eins.
+    func correction(of typed: String, prefers: (CatalogItem) -> Bool) -> Spelling? {
+        item(named: typed) == nil ? Spelling.correction(of: typed, in: spellings, prefers: prefers) : nil
     }
 
     /// Bester Treffer zuerst, bei gleicher Trefferart häufig Gekauftes. `usage` zählt Käufe je Artikel-`id`.
@@ -102,7 +119,7 @@ public struct ArticleIndex: Sendable {
 private let space = UInt8(ascii: " ")
 
 /// Lockerer als `articleKey`: „Möhren“, „Moehren“ und „Mohren“ sind gleich.
-private func searchBytes(_ text: String) -> [UInt8] {
+func searchBytes(_ text: String) -> [UInt8] {
     var key = articleKey(for: text)
     for (umlaut, vowel) in [("ae", "a"), ("oe", "o"), ("ue", "u")] { key = key.replacingOccurrences(of: umlaut, with: vowel) }
     return Array(key.utf8)

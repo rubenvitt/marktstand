@@ -183,6 +183,9 @@ private let animalParts = [
     "wuerfel", "streifen", "spiesse", "knochen",
 ]
 
+/// Echtes Wort, auch wenn es kein Artikel ist: „Salbe“ ist kein vertippter Salbei.
+func isInVocabulary(_ name: String) -> Bool { vocabulary.whole[articleKey(for: name).replacingOccurrences(of: " ", with: "")] != nil }
+
 private let vocabulary: (whole: [String: Department], sounds: [String: Department], endings: [String: Department], ambiguous: Set<String>) = {
     var whole: [String: Department] = [:], endings: [String: Department] = [:]
     for (department, words) in departmentWords {

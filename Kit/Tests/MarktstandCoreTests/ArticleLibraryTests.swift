@@ -1,5 +1,5 @@
 import Foundation
-import MarktstandCore
+@testable import MarktstandCore
 import Testing
 
 private let library = ArticleLibrary(catalog: try! Catalog.bundled().items)
@@ -60,6 +60,55 @@ private let library = ArticleLibrary(catalog: try! Catalog.bundled().items)
     #expect(library.canonicalName(for: "Apfel") == "Äpfel")
     #expect(library.canonicalName(for: "Tabasco") == "Tabasco")
     #expect(library.canonicalName(for: "Cola Zero") == "Cola Zero")
+}
+
+@Test(arguments: [
+    ("tomatne", "Tomaten"), ("Mlich", "Milch"), ("Mich", "Milch"), ("Eire", "Eier"), ("Banene", "Bananen"), ("Spagetti", "Spaghetti"),
+    ("Brokoli", "Brokkoli"), ("Geümse", "Gemüse"), ("Toiletten Papier", "Toilettenpapier"), ("Tomat", "Tomaten"), ("Tabaso", "Tabasco"),
+    ("Creme Fresh", "Crème fraîche"), ("Creme fraiche", "Crème fraîche"), ("Creme fersh", "Crème fraîche"), ("Mozarela", "Mozzarella"), ("Schampinions", "Champignons"),
+])
+func typosBecomeTheKnownArticle(typed: String, expected: String) {
+    #expect(library.canonicalName(for: typed) == expected)
+}
+
+/// Ein Name ohne Artikel im Katalog fiele sonst still weg.
+@Test func heardSpellingsLeadToTheirArticle() {
+    for (name, heard) in heardSpellings {
+        for typed in heard { #expect(library.artwork(for: library.canonicalName(for: typed)) == library.artwork(for: name), "\(typed)") }
+        #expect(library.artwork(for: name) != nil, "\(name)")
+    }
+}
+
+/// Lieber ein Vertipper zu viel als ein stilles Ersetzen von etwas, das so gemeint war.
+@Test(arguments: [
+    "Kerne", "Salbe", "Strudel", "Schokoladenei", "Rinde", "Hähnchenwurst", "Dinkelmilch", "Milch 1,5", "Cola Zero", "Zauberknete", "Apfels",
+])
+func realWordsStay(typed: String) {
+    #expect(library.canonicalName(for: typed) == typed)
+}
+
+@Test func typosReuseOwnArticles() {
+    let own = library.updated(knownNames: ["Zauberknete"], corrections: [:], usage: [:])
+    #expect(own.requests(for: "2 Zauberknette").map(\.name) == ["Zauberknete"])
+}
+
+/// Schon falsch Eingetragenes, Gekauftes und selbst Einsortiertes darf die Verbesserung nicht verhindern.
+@Test func knownMisspellingsAreCorrectedToo() {
+    let usage = ArticleUsage(name: "Creme fresh", count: 2, lastBought: .now)
+    let own = library.updated(knownNames: ["Creme fresh"], corrections: ["creme fresh": .chilled], usage: ["creme fresh": usage])
+    #expect(own.requests(for: "creme fresh").map(\.name) == ["Crème fraîche"])
+    #expect(own.draft(for: "creme fre").suggestions.map(\.request.name) == ["Crème fraîche"])
+    #expect(own.recent(limit: 4, excluding: []).map(\.request.name) == ["Crème fraîche"])
+}
+
+@Test func typedSpellingStaysAvailable() {
+    let draft = library.draft(for: "3 tomatne")
+    #expect(draft.suggestions.first?.request == draft.requests.last)
+    #expect(draft.requests.map(\.name) == ["Tomaten"])
+    #expect(draft.literal?.name == "tomatne")
+    #expect(draft.literal?.typed?.amount == 3)
+    #expect(library.draft(for: "tomaten").literal == nil)
+    #expect(library.requests(for: "Eire, Mlich").map(\.name) == ["Eier", "Milch"])
 }
 
 @Test func ownArticlesAndUsageShapeTheSearch() {

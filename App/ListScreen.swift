@@ -80,6 +80,14 @@ struct ListScreen: View {
             }
         }
         .task { await observeItems() }
+        // Nicht in `observeItems`: Die Aufgabe behält die `library` vom Start, ohne eigene und erzeugte Abteilungen.
+        .onChange(of: items) { old, _ in
+            refresh()
+            guard old == nil else { return }
+            trip = StoredTrip.active(for: list.id)
+            arrange()
+            startRequestedTrip()
+        }
         .onChange(of: library.version) { refresh() }
         .onChange(of: model.requestedTrip) { startRequestedTrip() }
         .onChange(of: scenePhase) { old, new in
@@ -382,14 +390,18 @@ struct ListScreen: View {
         SuggestionBoard(
             draft.suggestions.map(content),
             ownTitle: draft.requests.count > 1 ? "Alle \(draft.requests.count) hinzufügen"
-                : draft.offersOwn ? "„\(draft.requests.last?.name ?? "")“ hinzufügen" : nil,
-            ownDepartment: draft.requests.last.map { library.department(for: $0.name) } ?? .other,
+                : (draft.literal ?? (draft.offersOwn ? draft.requests.last : nil)).map { "„\($0.name)“ hinzufügen" },
+            ownDepartment: (draft.requests.count > 1 ? draft.requests.last : draft.literal ?? draft.requests.last)
+                .map { library.department(for: $0.name) } ?? .other,
             isFlat: hasFlatSuggestions,
             choose: { chosen in
                 guard let suggestion = draft.suggestions.first(where: { $0.id == chosen.id }) else { return }
                 add(draft.requests(choosing: suggestion))
             },
-            addOwn: submit)
+            addOwn: {
+                // Mehrere auf einmal werden verbessert, ein einzelner Artikel kommt auf Wunsch wie getippt.
+                if draft.requests.count == 1, let literal = draft.literal { add([literal]) } else { submit() }
+            })
     }
 
     private func content(_ suggestion: Suggestion) -> SuggestionContent {
@@ -462,14 +474,7 @@ struct ListScreen: View {
     private func observeItems() async {
         do {
             for try await new in model.store.items(in: list.id) {
-                let isFirst = items == nil
                 items = new
-                refresh()
-                if isFirst {
-                    trip = StoredTrip.active(for: list.id)
-                    arrange()
-                    startRequestedTrip()
-                }
             }
         } catch {
             model.store.addLog("Artikel nicht lesbar", error: error)

@@ -91,7 +91,7 @@ let departmentWords: [(Department, String)] = [
         gulaschsuppe würzpaste tacosoße salsa guacamolegewürz knoblauchsoße
         """),
     (.sweets, """
-        keks lakritzschnecken lakritzschnecke riegel überraschungsei überraschungseier schokoladeneier ostereier \
+        keks lakritzschnecken lakritzschnecke riegel überraschungsei überraschungseier schokoladenei schokoladeneier ostereier \
         zuckereier lebkuchenherzen printen dominosteine zimtsterne vanillekipferl makronen kokosmakronen \
         spritzgebäck baiser waffelröllchen schokolinsen schokorosinen schokonüsse schokomandeln schokoherzen \
         katzenzungen nougat krokant karamell karamellbonbons toffee toffees fudge sahnebonbons fruchtgummis \

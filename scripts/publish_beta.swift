@@ -107,5 +107,10 @@ guard attribute(detail, "externalBuildState") == "READY_FOR_BETA_SUBMISSION" els
 let review = try await call(
     "POST", "betaAppReviewSubmissions",
     body: ["data": ["type": "betaAppReviewSubmissions", "relationships": ["build": ["data": reference("builds", build)]]] as Object])
+// Kein Fehler des Builds: Apple prüft je Version nur einen zur Zeit.
+if errors(review.json).contains("ANOTHER_BUILD_IN_REVIEW") {
+    print("::warning::In „\(groupName)“, aber noch nicht eingereicht: Apple prüft gerade einen anderen Build. Danach noch einmal: swift scripts/publish_beta.swift \(buildNumber)")
+    exit(0)
+}
 guard review.status < 300 else { fail("Prüfung durch Apple: \(review.status) \(errors(review.json))") }
 print("In „\(groupName)“ und zur Prüfung eingereicht")

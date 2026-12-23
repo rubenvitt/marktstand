@@ -4,8 +4,8 @@ name: TestFlight
 # App Store Connect API-Key (Rolle Admin: er legt Verteilungszertifikat und Profil selbst an).
 # Der App-Eintrag für dev.rubeen.marktstand muss in App Store Connect existieren.
 #
-# Noch nur von Hand: TestFlight nutzt die Produktionsumgebung von CloudKit. Solange das Schema
-# dort nicht ausgerollt ist, gleichen solche Builds nichts ab (docs/sync.md). Danach `push` ergänzen.
+# Nur von Hand: Mac-Minuten bei GitHub zählen im privaten Repo zehnfach, ein Lauf dauert 10 bis 25 Minuten.
+# Neue CloudKit-Felder vorher in die Produktion übernehmen (docs/sync.md), sonst gleicht der Build sie nicht ab.
 on:
   workflow_dispatch:
 

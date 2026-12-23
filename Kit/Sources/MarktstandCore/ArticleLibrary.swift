@@ -30,6 +30,8 @@ public struct EntryDraft: Hashable, Sendable {
     public var suggestions: [Suggestion] = []
     /// Das letzte Stück steht so noch nicht an erster Stelle der Vorschläge.
     public var offersOwn = false
+    /// Das letzte Stück genau wie getippt, falls es verbessert wurde.
+    public var literal: ArticleRequest?
 
     public init() {}
 
@@ -90,15 +92,26 @@ public struct ArticleLibrary: Sendable {
         var library = self
         library.base = UUID()
         library.corrections = corrections
-        library.usage = usage
+        // Käufe unter falscher Schreibweise zählen für den richtigen Artikel.
+        library.usage = usage.sorted { $0.key < $1.key }.reduce(into: [:]) { result, entry in
+            var usage = entry.value
+            usage.name = catalogName(forMisspelled: usage.name) ?? usage.name
+            let key = articleKey(for: usage.name)
+            if let other = result[key] {
+                usage = usage.lastBought > other.lastBought ? usage : other
+                usage.count = entry.value.count + other.count
+            }
+            result[key] = usage
+        }
         var seen: Set<String> = []
-        let own = (usage.values.map(\.name).sorted() + knownNames).filter {
-            catalogIndex.item(named: $0) == nil && seen.insert(articleKey(for: $0)).inserted
+        // Falschschreibungen bleiben draußen. Sonst wären sie eigene Artikel und würden nie mehr verbessert.
+        let own = (library.usage.values.map(\.name).sorted() + knownNames).filter {
+            catalogIndex.item(named: $0) == nil && seen.insert(articleKey(for: $0)).inserted && catalogName(forMisspelled: $0) == nil
         }
         library.index = own.isEmpty ? catalogIndex : ArticleIndex(own.map {
             CatalogItem(id: "own-" + articleKey(for: $0), name: $0, department: library.department(for: $0))
         } + catalog)
-        library.usageByID = usage.values.reduce(into: [:]) { counts, usage in
+        library.usageByID = library.usage.values.reduce(into: [:]) { counts, usage in
             if let item = library.index.item(named: usage.name) { counts[item.id, default: 0] += usage.count }
         }
         return library
@@ -122,10 +135,20 @@ public struct ArticleLibrary: Sendable {
         catalogIndex.item(named: name).map { .catalog($0.id) } ?? generated?.svg(name).map { .drawn($0) }
     }
 
-    /// „milch“ wird Milch, „Apfel“ Äpfel. Andere Synonyme bleiben stehen: Wer „Tabasco“ schreibt, will nicht irgendeine Chilisoße.
+    /// „milch“ wird Milch, „Apfel“ Äpfel, „Tomatne“ Tomaten. Andere Synonyme bleiben stehen: Wer „Tabasco“ schreibt, will nicht irgendeine Chilisoße.
     public func canonicalName(for typed: String) -> String {
+        let typed = correction(of: typed)?.text ?? typed
         guard let item = index.item(named: typed), Self.isSameWord(typed, item) else { return typed }
         return item.name
+    }
+
+    /// Unter gleich guten Artikeln gewinnt der schon einmal gekaufte.
+    private func correction(of typed: String) -> Spelling? { index.correction(of: typed) { usageByID[$0.id] != nil } }
+
+    /// „Creme fresh“ heißt im Katalog „Crème fraîche“. `nil`, wenn es nichts zu verbessern gibt.
+    public func catalogName(forMisspelled name: String) -> String? {
+        guard let spelling = catalogIndex.correction(of: name, prefers: { _ in false }) else { return nil }
+        return Self.isSameWord(spelling.text, spelling.item) ? spelling.item.name : spelling.text
     }
 
     private static func isSameWord(_ typed: String, _ item: CatalogItem) -> Bool {
@@ -140,7 +163,10 @@ public struct ArticleLibrary: Sendable {
     }
 
     public func request(for name: String, quantity: Quantity? = nil, note: String = "") -> ArticleRequest {
-        let name = canonicalName(for: name)
+        request(named: canonicalName(for: name), quantity: quantity, note: note)
+    }
+
+    private func request(named name: String, quantity: Quantity?, note: String) -> ArticleRequest {
         let unit = catalogIndex.item(named: name)?.unit
         var quantity = quantity
         // „10 Eier“ sind 10 Stück, bei „2 Milch“ bleibt offen, ob Liter oder Flaschen gemeint sind.
@@ -151,16 +177,24 @@ public struct ArticleLibrary: Sendable {
     }
 
     public func requests(for text: String) -> [ArticleRequest] {
-        parseEntries(text) { index.item(named: $0) != nil }.map { request(for: $0.name, quantity: $0.quantity, note: $0.note) }
+        pieces(of: text).map { request(for: $0.name, quantity: $0.quantity, note: $0.note) }
     }
+
+    private func pieces(of text: String) -> [ParsedEntry] { parseEntries(text) { index.item(named: $0) != nil } }
 
     public func draft(for text: String, limit: Int = 4) -> EntryDraft {
         var draft = EntryDraft()
         draft.text = text
-        draft.requests = requests(for: text)
+        let pieces = pieces(of: text)
+        draft.requests = pieces.map { request(for: $0.name, quantity: $0.quantity, note: $0.note) }
         // Nach einem Komma beginnt etwas Neues, dazu gibt es noch nichts vorzuschlagen.
-        guard let last = draft.requests.last, let end = text.last(where: { !$0.isWhitespace }), !",;".contains(end) else { return draft }
-        draft.suggestions = index.search(last.name, usage: usageByID, limit: limit).map { item in
+        guard let typed = pieces.last, let last = draft.requests.last, let end = text.last(where: { !$0.isWhitespace }), !",;".contains(end) else { return draft }
+        // Gesucht wird das Getippte, aber was die Eingabetaste nimmt, steht vorn.
+        let correction = correction(of: typed.name)
+        if correction != nil { draft.literal = request(named: typed.name, quantity: typed.quantity, note: typed.note) }
+        let found = index.search(correction == nil ? last.name : typed.name, usage: usageByID, limit: limit)
+        let items = ([correction?.item].compactMap(\.self) + found.filter { $0.id != correction?.item.id }).prefix(limit)
+        draft.suggestions = items.map { item in
             Suggestion(
                 id: item.id, department: department(for: item.name),
                 request: request(for: item.name, quantity: last.typed, note: last.note))
