@@ -142,7 +142,7 @@ Bleibt ein Artikel nach Katalog, Regeln und Jev bei „Sonstiges“, wählt Clau
 - **Beim Lesen entscheidet jedes Gerät gleich** (`ListDepartments`): Gleiche Namen sind eine Abteilung, eine feste geht vor. Entstehen durch Gleichzeitigkeit mehr als acht, zählen die älteren, dann die kleinere Kennung. Was ins Leere zeigt, fällt an Katalog und Regeln zurück, sonst an „Sonstiges“.
 - **Änderung schlägt Anlage:** Claude legt mit Generation 1 an, jede Änderung des Nutzers zählt hoch, und die höhere gilt.
 - **Zwei Nutzer ändern gleichzeitig:** Bei gleicher Generation gilt, was zuerst gespeichert war, ohne Hinweis. Artikel gehen dabei nicht verloren.
-- **Vor dem ersten Build in Produktion** muss `Item.ownCategory` im Schema stehen, sonst lehnt CloudKit so einsortierte Artikel ab [S].
+- **Schema seit 23.12.2026 in Produktion**, mit `Item.ownCategory`. Felder lassen sich dort nur noch ergänzen: neue erst in Development anlegen, in der CloudKit-Konsole übernehmen und danach den Build veröffentlichen. Prüfen mit `xcrun cktool export-schema`. In Development entstehen Felder erst beim ersten Schreiben, fehlende deshalb vorher von Hand ergänzen.
 
 ### Verlassen, Entfernen, Konto
 
