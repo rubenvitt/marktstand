@@ -16,6 +16,8 @@
 | Tierbedarf | `#BDB98C` | `#26240A` | `#1F210C` | `#F3EFCB` |
 | Sonstiges | `#C9C7CD` | `#26242B` | `#28272B` | `#EEECF2` |
 
+Eigene Abteilungen einer Liste tragen eine dieser Farben, nie die ihrer Nachbarn in der Ladenreihenfolge und nie das Grau von „Sonstiges“.
+
 Text auf Fläche mindestens 7,5:1. Bedienung: hell `#1A2230` auf Weiß 80 %, dunkel Weiß auf `#1E222C` 86 % (in der App Liquid Glass).
 
 **Bildpalette, 16 Rollen hell/dunkel:** red `#E8432E`/`#FA5A42`, redD `#B92A22`/`#CC463B`, leaf `#2E8B4F`/`#4DB36F`, leafD `#1B5E38`/`#30824D`, yel `#FFD23F`/`#FFD84F`, yelD `#F0A81E`/`#EFA521`, crust `#A8581F`/`#CF7E40`, crustD `#6E3413`/`#AC5E2D`, crumb `#F9E3B8`/`#F9E3B8`, egg `#EFC394`/`#EBBB88`, eggD `#D2935C`/`#C98A54`, white `#FFFFFF`/`#F4F6F8`, shade `#CBDAE8`/`#B7C8D9`, blue `#2C62C4`/`#6091EA`, blueD `#1B4391`/`#4070CC`, plum `#8E4FA8`/`#BD84D6`.

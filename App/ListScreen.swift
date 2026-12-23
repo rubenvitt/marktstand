@@ -316,7 +316,7 @@ struct ListScreen: View {
     private typealias RecentGroup = (department: Department, suggestions: [Suggestion])
 
     private func grouped(_ recents: [Suggestion]) -> [RecentGroup] {
-        Department.allCases.compactMap { department in
+        library.departments.all.compactMap { department in
             let matching = recents.filter { $0.department == department }
             return matching.isEmpty ? nil : (department, matching)
         }

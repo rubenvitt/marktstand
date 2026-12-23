@@ -4,7 +4,7 @@ import MarktstandCore
 import MarktstandStore
 
 /// Eigene Datenbank und erfundene Einkäufe für UI-Tests und Bildschirmfotos.
-/// `-testStore <Name>` öffnet sie, `-resetStore YES` leert sie vorher, `-sample gross|dicht|leer|doppelt|listen` füllt sie, `-samplePrices YES` ergänzt Preise.
+/// `-testStore <Name>` öffnet sie, `-resetStore YES` leert sie vorher, `-sample gross|dicht|leer|doppelt|listen|abteilungen` füllt sie, `-samplePrices YES` ergänzt Preise.
 /// Der Name `widget` nimmt die echte Datenbank der App Group, nur sie sehen auch die Widgets. Also nur im Simulator.
 enum SampleData {
     static func openTestStore() throws -> ListStore? {
@@ -68,6 +68,18 @@ enum SampleData {
         case "listen":
             try add(large)
             try store.add(library.requests(for: "Blumenerde, 2 Glühbirnen"), to: store.createList(name: "Baumarkt").id)
+        case "abteilungen":
+            try add("500 g Tomaten, 2 l Milch, 10 Eier, Blumenerde, Tulpen, Druckerpapier, Zahnpasta")
+            for (name, color, after, articles) in [
+                ("Garten", .drinks, .household, ["Blumenerde", "Tulpen"]), ("Schreibwaren", .pantry, .pet, ["Druckerpapier"]),
+            ] as [(String, Department, Department, [String])] {
+                guard let department = try store.addDepartment(named: name, color: color, after: after, to: list) else { continue }
+                for item in try store.currentItems(in: list) where articles.contains(item.state.name) {
+                    var state = item.state
+                    state.category = department
+                    try store.update(item, to: state)
+                }
+            }
         default: break
         }
     }

@@ -16,6 +16,7 @@ struct ListsSheet: View {
     @State private var isCreating = false
     @State private var renaming: ShoppingList?
     @State private var leaving: ShoppingList?
+    @State private var sorting: ShoppingList?
     @State private var name = ""
     @State private var showsSettings = false
 
@@ -83,8 +84,9 @@ struct ListsSheet: View {
                 : list.scope == .shared ? "Die anderen behalten die Liste."
                 : list.isShared ? "Die Liste verschwindet bei allen Beteiligten." : "Das lässt sich nicht rückgängig machen.")
         }
-        .messageAlert(model, isCovered: showsSettings)
+        .messageAlert(model, isCovered: showsSettings || sorting != nil)
         .sheet(isPresented: $showsSettings) { SettingsEntry(model: model) }
+        .sheet(item: $sorting) { DepartmentsSheet(model: model, list: $0) }
     }
 
     private func row(_ list: ShoppingList) -> some View {
@@ -112,6 +114,7 @@ struct ListsSheet: View {
                         name = list.state.name
                         renaming = list
                     }
+                    Button("Abteilungen", systemImage: "square.stack.3d.up") { sorting = list }
                 }
                 Button(
                     list.scope == .shared ? "Verlassen" : "Löschen",

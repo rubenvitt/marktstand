@@ -37,7 +37,9 @@ extension CloudRecord {
             func number(_ key: String) -> Int { record[key] as? Int ?? Self.impossible }
             if secret["name"] as? String == nil { unreadable.insert(.name) }
             if secret["note"] as? String == nil { unreadable.insert(.note) }
-            let category = (record["category"] as? String).flatMap(Department.init(rawValue:))
+            var category = (record["category"] as? String).flatMap(Department.init(rawValue:))
+            // Nur neben „Sonstiges“: Hat eine ältere Version inzwischen anders einsortiert, gilt das.
+            if category == .other, let own = (record["ownCategory"] as? String).flatMap(Department.init(rawValue:)), own.isOwn { category = own }
             if record["category"] != nil, category == nil { unreadable.insert(.category) }
             let quantity: Quantity? = record["qty"] == nil
                 ? nil
@@ -49,7 +51,7 @@ extension CloudRecord {
                 unreadable: unreadable)
 
         case RecordType.enrichment:
-            let result = record.recordID.recordName.hasPrefix(EnrichmentKind.category.rawValue)
+            let result = EnrichmentKind.isCategory(record.recordID.recordName)
                 ? record["category"] as? String : secret["svg"] as? String
             var status = (record["status"] as? String).flatMap(EnrichmentState.Status.init(rawValue:)) ?? .failed
             let token = record["claimToken"] as? String
@@ -97,8 +99,12 @@ extension CloudRecord {
             record.encryptedValues["note"] = state.note
             record["qty"] = state.quantity?.storedAmount
             record["unit"] = state.quantity?.unit
-            // shortcut: Eine Abteilung aus einer neueren Version geht beim Ändern hier verloren, vor der ersten neuen Abteilung lösen.
-            record["category"] = state.category?.rawValue
+            // shortcut: Eine neue feste Abteilung aus einer neueren Version geht beim Ändern hier verloren, vor der ersten lösen.
+            // Eigene stehen deshalb in einem Feld, das ältere Versionen nicht kennen und nicht anfassen.
+            let own = state.category.flatMap { $0.isOwn ? $0.rawValue : nil }
+            record["category"] = (own == nil ? state.category : .other)?.rawValue
+            // Neben jeder anderen Abteilung ist das Feld bedeutungslos und bleibt unberührt.
+            if own != nil || state.category == .other { record["ownCategory"] = own }
             record["round"] = state.round
             record["checkedRound"] = state.checkedRound
             record["deletedRound"] = state.deletedRound
@@ -108,7 +114,7 @@ extension CloudRecord {
             record["status"] = state.status.rawValue
             record["claimToken"] = state.claimToken
             record["generation"] = state.generation
-            if id.name.hasPrefix(EnrichmentKind.category.rawValue) {
+            if EnrichmentKind.isCategory(id.name) {
                 record["category"] = state.result
             } else {
                 record.encryptedValues["svg"] = state.result

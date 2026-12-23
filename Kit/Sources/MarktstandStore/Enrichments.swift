@@ -3,9 +3,17 @@ import Foundation
 import GRDB
 import MarktstandCore
 
-public enum EnrichmentKind: String, Sendable {
+public enum EnrichmentKind: String, CaseIterable, Sendable {
     case image = "img-"
+    /// Antwort von Jev.
     case category = "cat-"
+    /// Antwort von Claude, wenn Jev keine passende Abteilung kennt. Ältere Versionen überspringen sie.
+    case choice = "llm-"
+    /// Eigene Abteilung, kein Artikel. Ohne Claim, siehe `ListStore+Departments`.
+    case department = "dep-"
+
+    /// Steht im Feld `category` statt im verschlüsselten Text.
+    static func isCategory(_ recordName: String) -> Bool { [category, choice].contains { recordName.hasPrefix($0.rawValue) } }
 
     /// Name des Records, zugleich die `id` in der Datenbank.
     func recordName(for article: String) -> String {

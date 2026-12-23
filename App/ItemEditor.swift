@@ -115,7 +115,7 @@ private struct ItemForm: View {
     private var isRenamed: Bool { articleKey(for: name) != articleKey(for: item.state.name) }
 
     private var department: Department {
-        chosen ?? (isRenamed ? nil : item.state.category) ?? library.department(for: name)
+        chosen ?? (isRenamed ? nil : library.departments.resolve(item.state.category)) ?? library.department(for: name)
     }
 
     /// Bereits Eingetragenes bleibt, wenn die Eingabe keine Zahl ist.
@@ -170,7 +170,7 @@ private struct ItemForm: View {
 
             Menu {
                 Picker("Abteilung", selection: Binding { department } set: { chosen = $0 }) {
-                    ForEach(Department.allCases, id: \.self) { Text($0.title).tag($0) }
+                    ForEach(library.departments.all, id: \.self) { Text($0.title).tag($0) }
                 }
             } label: {
                 HStack {

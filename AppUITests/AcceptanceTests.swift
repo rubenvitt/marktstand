@@ -224,6 +224,61 @@ final class AcceptanceTests: XCTestCase {
         wait(for: [isCorrected], timeout: 5)
     }
 
+    private func openDepartments() {
+        app.buttons["Wocheneinkauf"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["„Wocheneinkauf“ verwalten"].waitForExistence(timeout: 10))
+        app.buttons["„Wocheneinkauf“ verwalten"].tap()
+        app.buttons["Abteilungen"].tap()
+        XCTAssertTrue(app.staticTexts["Abteilungen"].waitForExistence(timeout: 5))
+    }
+
+    private func manage(_ department: String, _ action: String) {
+        app.buttons["„\(department)“ verwalten"].tap()
+        app.buttons[action].firstMatch.tap()
+    }
+
+    /// Umbenennen, zusammenlegen, löschen: Kein Artikel verschwindet.
+    func testOwnDepartmentsCanBeManaged() {
+        launch(reset: true, sample: "abteilungen")
+        XCTAssertTrue(app.staticTexts["Garten"].waitForExistence(timeout: 10))
+        waitForCount(7, "item")
+        // Beim ersten Start läuft noch die Animation von iOS, sie schluckt den Tipp.
+        sleep(2)
+        // Bei großer Schrift steht sie weiter unten.
+        let swipes = (0..<8).prefix { _ in
+            if item("Blumenerde").isHittable { return false }
+            app.swipeUp(velocity: .slow)
+            return true
+        }.count
+        attachScreenshot("eigene-abteilung")
+        for _ in 0..<swipes { app.swipeDown() }
+        openDepartments()
+        attachScreenshot("abteilungen-verwalten")
+
+        manage("Garten", "Umbenennen")
+        let name = app.alerts.textFields.firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.typeText(" & Balkon")
+        app.alerts.buttons["Sichern"].tap()
+        XCTAssertTrue(app.staticTexts["Garten & Balkon"].waitForExistence(timeout: 5))
+
+        manage("Schreibwaren", "Zusammenlegen mit")
+        app.buttons["Haushalt"].firstMatch.tap()
+        app.buttons["Zusammenlegen"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Schreibwaren"].waitForNonExistence(timeout: 5))
+        for _ in 0..<2 { app.buttons["Schließen"].firstMatch.tap() }
+        XCTAssertTrue(app.staticTexts["Haushalt"].waitForExistence(timeout: 5))
+        waitForCount(7, "item")
+
+        openDepartments()
+        manage("Garten & Balkon", "Löschen")
+        app.buttons["Löschen"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Garten & Balkon"].waitForNonExistence(timeout: 5))
+        for _ in 0..<2 { app.buttons["Schließen"].firstMatch.tap() }
+        XCTAssertTrue(app.staticTexts["Sonstiges"].waitForExistence(timeout: 5))
+        waitForCount(7, "item")
+    }
+
     /// Die angetippte Reihe bleibt nach dem Zuklappen darüber an ihrer Stelle.
     func testTappedRowKeepsItsPlace() {
         launch(reset: true, sample: "dicht")

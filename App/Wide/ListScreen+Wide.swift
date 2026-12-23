@@ -103,7 +103,7 @@ extension ListScreen {
     @ViewBuilder private func wideActions(_ entry: ListEntry) -> some View {
         Button("Bearbeiten", systemImage: "slider.horizontal.3") { select(entry) }
         Menu("Abteilung", systemImage: "arrow.left.arrow.right") {
-            ForEach(Department.allCases, id: \.self) { department in
+            ForEach(library.departments.all, id: \.self) { department in
                 Button(department.title) { move(entry, to: department) }.disabled(department == entry.department)
             }
         }
