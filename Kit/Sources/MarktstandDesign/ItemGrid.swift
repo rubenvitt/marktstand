@@ -4,6 +4,7 @@ import SwiftUI
 /// bekommt die ganze Reihe. Ab AX1 eine Ware je Reihe.
 public struct ItemGrid: Layout {
     static let minimumScale: CGFloat = 0.85
+    static let trailing: CGFloat = 14
 
     /// Für zwei Einzelwaren verschiedener Abteilungen: Spalten halten, auch wenn ein Name umbrechen muss.
     var keepsColumns = false
@@ -31,11 +32,10 @@ public struct ItemGrid: Layout {
 
     /// Alle Rahmen einer Reihe sind gleich hoch, damit die Waren auf einer Standlinie stehen.
     private func frames(in width: CGFloat, _ subviews: Subviews) -> [CGRect] {
-        let trailing: CGFloat = 14
         let second = Metrics.secondColumn(in: width)
         let columns = [
             (x: Metrics.margin, width: second - Metrics.margin - 12),
-            (x: second, width: width - second - trailing),
+            (x: second, width: width - second - Self.trailing),
         ]
         func fits(_ subview: LayoutSubview, _ column: Int) -> Bool {
             if keepsColumns { return true }
@@ -56,7 +56,7 @@ public struct ItemGrid: Layout {
             } else if fits(subviews[index], 0) {
                 row = [columns[0]]
             } else {
-                row = [(Metrics.margin, width - Metrics.margin - trailing)]
+                row = [(Metrics.margin, width - Metrics.margin - Self.trailing)]
             }
             let height = zip(row, subviews.dropFirst(index).map(\.self))
                 .map { $1.sizeThatFits(ProposedViewSize(width: $0.width, height: nil)).height }

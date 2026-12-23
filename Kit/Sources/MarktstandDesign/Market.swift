@@ -21,6 +21,7 @@ public struct MarketStand<Item: Identifiable>: Identifiable {
 /// Der Marktstand als Ganzes: mehrere Abteilungen je Reihe, getrennt durch steile Schnitte.
 /// Flächen laufen seitlich weiter, auch unter eine schwebende Seitenleiste.
 public struct MarketBoard<Item: Identifiable, Tile: View, Decoration: ViewModifier>: View {
+    @Environment(\.isPlain) private var isPlain
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let stands: [MarketStand<Item>]
     let plan: MarketPlan
@@ -44,7 +45,7 @@ public struct MarketBoard<Item: Identifiable, Tile: View, Decoration: ViewModifi
         let byDepartment = Dictionary(stands.map { ($0.department, $0) }) { first, _ in first }
         VStack(spacing: 0) {
             ForEach(Array(plan.rows.enumerated()), id: \.element.first?.department) { index, row in
-                let edge = MarketEdge(isRising: index.isMultiple(of: 2), width: width)
+                let edge = MarketEdge(isRising: index.isMultiple(of: 2), width: width, isFlat: isPlain)
                 HStack(alignment: .top, spacing: 0) {
                     ForEach(Array(row.enumerated()), id: \.element.department) { position, stand in
                         let start = offset(of: position, in: row)
@@ -78,6 +79,7 @@ public struct MarketBoard<Item: Identifiable, Tile: View, Decoration: ViewModifi
                             .padding(EdgeInsets(top: -Metrics.overscroll, leading: -Metrics.overscroll, bottom: 0, trailing: -Metrics.overscroll))
                     }
                 }
+                .overlay(alignment: .top) { if index > 0 { PlainDivider() } }
             }
         }
     }
@@ -91,6 +93,7 @@ public struct MarketBoard<Item: Identifiable, Tile: View, Decoration: ViewModifi
     @ViewBuilder private func label(_ stand: MarketStand<Item>) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
             if stand.isDone { Image(systemName: "checkmark").fontWeight(.bold).accessibilityHidden(true) }
+            if !stand.isDone { DepartmentDot(stand.department) }
             Text(stand.department.title).minimumScaleFactor(0.8)
         }
         .lineLimit(1)
@@ -122,7 +125,8 @@ struct MarketEdge {
     static let lean: CGFloat = 24
     var isRising: Bool
     var width: CGFloat
-    var drop: CGFloat { min(width * 0.032, 38) }
+    var isFlat = false
+    var drop: CGFloat { isFlat ? 0 : min(width * 0.032, 38) }
 
     func height(at x: CGFloat) -> CGFloat {
         let share = width > 0 ? x / width : 0
@@ -183,6 +187,7 @@ private struct StandGrid: Layout {
 /// Artikel im breiten Layout. Unter dem Zeiger erscheint die Taste zum Abhaken.
 public struct MarketTile: View {
     static let inset: CGFloat = 10
+    @Environment(\.isPlain) private var isPlain
     @Environment(\.department) private var department
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var isHovered = false
@@ -203,7 +208,9 @@ public struct MarketTile: View {
 
     public var body: some View {
         Group {
-            if let height = plan.imageHeight, !dynamicTypeSize.isAccessibilitySize {
+            if isPlain, !dynamicTypeSize.isAccessibilitySize {
+                ItemButton(item: item, action: action) { PlainRow(item: item).padding(.horizontal, Self.inset) }
+            } else if let height = plan.imageHeight, !dynamicTypeSize.isAccessibilitySize {
                 ItemButton(item: item, action: action) {
                     VStack(alignment: .leading, spacing: 6) {
                         ViewThatFits(in: .horizontal) {

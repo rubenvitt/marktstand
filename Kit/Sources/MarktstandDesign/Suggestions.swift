@@ -34,6 +34,7 @@ public struct SuggestionContent: Identifiable, Equatable, Sendable {
 /// Vorschläge beim Tippen: der beste groß, bis zu drei weitere klein in einer Reihe, darunter der eigene Artikel.
 public struct SuggestionBoard: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.isPlain) private var isPlain
     let suggestions: [SuggestionContent]
     let ownTitle: String?
     let ownDepartment: Department
@@ -59,10 +60,12 @@ public struct SuggestionBoard: View {
     public var body: some View {
         let others = Array(suggestions.dropFirst().prefix(3))
         VStack(spacing: 0) {
-            if let first = suggestions.first {
+            if isPlain, !dynamicTypeSize.isAccessibilitySize {
+                if !suggestions.isEmpty { plainRows }
+            } else if let first = suggestions.first {
                 LeadSuggestion(suggestion: first, isLast: others.isEmpty && ownTitle == nil, isFlat: isFlat) { choose(first) }
             }
-            if !others.isEmpty {
+            if !others.isEmpty, !isPlain || dynamicTypeSize.isAccessibilitySize {
                 if dynamicTypeSize.isAccessibilitySize {
                     ForEach(Array(others.enumerated()), id: \.element.id) { index, suggestion in
                         DepartmentBand(suggestion.department, edge: .at(index + 1), isLast: index == others.count - 1 && ownTitle == nil) {
@@ -93,6 +96,51 @@ public struct SuggestionBoard: View {
                 }
             }
         }
+    }
+}
+
+extension SuggestionBoard {
+    fileprivate var plainRows: some View {
+        DepartmentBand(suggestions[0].department, edge: .flat, isLast: ownTitle == nil) {
+            ForEach(Array(suggestions.prefix(4).enumerated()), id: \.element.id) { index, suggestion in
+                AddButton(name: suggestion.name, value: suggestion.spokenValue, action: { choose(suggestion) }) {
+                    PlainSuggestion(suggestion: suggestion, isFirst: index == 0)
+                }
+                .accessibilityIdentifier(index == 0 ? "suggestion-first" : "suggestion")
+            }
+        }
+    }
+}
+
+/// Vorschlag der schlichten Ansicht: eine Zeile, der beste hinterlegt.
+private struct PlainSuggestion: View {
+    @Environment(\.department) private var department
+    let suggestion: SuggestionContent
+    let isFirst: Bool
+
+    var body: some View {
+        HStack(spacing: 12) {
+            PlainImage(suggestion.artwork, department: suggestion.department, size: 44)
+            VStack(alignment: .leading, spacing: 1) {
+                FittingName(name: suggestion.name, role: .nameDense)
+                HStack(spacing: 6) {
+                    if suggestion.status == nil { DepartmentDot(suggestion.department) }
+                    Text(suggestion.status ?? suggestion.department.title).lineLimit(2)
+                }
+                .typeRole(.quantityDense)
+            }
+            Spacer(minLength: 4)
+            VStack(alignment: .trailing, spacing: 1) {
+                if let amount = suggestion.amount { Text(amount).typeRole(.quantity, weight: .semibold) }
+                if let result = suggestion.result { Text(result).typeRole(.quantityDense) }
+            }
+            .lineLimit(1)
+            StateMark(state: .available)
+        }
+        .padding(.horizontal, 12)
+        .frame(maxWidth: .infinity, minHeight: 60)
+        .background(department.ink.opacity(isFirst ? 0.07 : 0), in: .rect(cornerRadius: 16))
+        .padding(.horizontal, 8)
     }
 }
 

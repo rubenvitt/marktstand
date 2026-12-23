@@ -15,7 +15,7 @@ extension IconColor {
         case .crumb: .init(0xF9E3B8, 0xF9E3B8)
         case .egg: .init(0xEFC394, 0xEBBB88)
         case .eggD: .init(0xD2935C, 0xC98A54)
-        case .white: .init(0xFFFFFF, 0xF4F6F8)
+        case .white: AdaptiveColor(0xFFFFFF, 0xF4F6F8).plain(0xE1E8F0, 0xF4F6F8)
         case .shade: .init(0xCBDAE8, 0xB7C8D9)
         case .blue: .init(0x2C62C4, 0x6091EA)
         case .blueD: .init(0x1B4391, 0x4070CC)
@@ -123,6 +123,7 @@ public struct ItemImage: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.department) private var department
     @Environment(\.isMonochrome) private var isMonochrome
+    @Environment(\.isPlain) private var isPlain
     let artwork: Artwork
     let scale: CGFloat
     let state: ItemContent.State
@@ -185,7 +186,7 @@ public struct ItemImage: View {
             }
             for layer in artwork.layers {
                 context.opacity = fill == nil ? layer.opacity : 1
-                context.fill(layer.path, with: .color((fill ?? layer.color.palette).color(for: colorScheme)))
+                context.fill(layer.path, with: .color((fill ?? layer.color.palette).color(for: colorScheme, isPlain: isPlain)))
             }
         }
         // 1 pt Luft, damit geglättete Kanten nicht abgeschnitten werden.

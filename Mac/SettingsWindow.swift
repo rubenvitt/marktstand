@@ -5,7 +5,7 @@ struct SettingsWindow: View {
 
     var body: some View {
         TabView {
-            Tab("Allgemein", systemImage: "gearshape") { GeneralSettings().frame(height: 250) }
+            Tab("Allgemein", systemImage: "gearshape") { GeneralSettings(model: model).frame(height: 540) }
             Tab("Preise", systemImage: "eurosign.circle") { Form { PriceSettings(model: model) }.formStyle(.grouped).frame(height: 170) }
             Tab("Bilder und Abteilungen", systemImage: "paintbrush") {
                 SmartSettingsView(store: model.store, queue: model.smart).formStyle(.grouped).frame(height: 560)
@@ -16,11 +16,13 @@ struct SettingsWindow: View {
 }
 
 private struct GeneralSettings: View {
+    let model: AppModel
     @AppStorage(Preferences.menuBarKey) private var showsMenuBarExtra = true
     @AppStorage(Preferences.hotKeyKey) private var usesHotKey = true
 
     var body: some View {
         Form {
+            LookSettings(model: model)
             Section {
                 Toggle("Liste in der Menüleiste", isOn: $showsMenuBarExtra)
             } footer: {

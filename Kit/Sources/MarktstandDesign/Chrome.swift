@@ -138,6 +138,7 @@ public struct ScreenHeader<Trailing: View>: View {
 public struct EntryBar: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @ScaledMetric(relativeTo: .body) private var scaledFont: CGFloat = 18
+    @State private var width: CGFloat = 402
     @Binding var text: String
     let focus: FocusState<Bool>.Binding
     let onSubmit: () -> Void
@@ -160,6 +161,8 @@ public struct EntryBar: View {
     private var isLarge: Bool { dynamicTypeSize.isAccessibilitySize }
     /// Drei Tasten passen nur bis xLarge nebeneinander. Danach liegt die Eingabe hinter „＋“ bei „Zuletzt gekauft“.
     private var isCompact: Bool { dynamicTypeSize > .xLarge && onRecent != nil && onShop != nil }
+    /// Mit drei Tasten bleibt auf dem iPhone wenig Platz für die Frage im Feld.
+    private var isTight: Bool { width < 480 && onRecent != nil && onShop != nil }
     private var fontSize: CGFloat { min(scaledFont, 44) }
     private var height: CGFloat { isLarge ? 72 : Metrics.barHeight }
 
@@ -170,7 +173,13 @@ public struct EntryBar: View {
                 if isCompact, let onRecent {
                     roundButton("Hinzufügen", systemImage: "plus", action: onRecent)
                 } else {
-                    if let onRecent { recentButton(onRecent) }
+                    if let onRecent {
+                        if isTight, width < 390 || fontSize > 18 {
+                            roundButton("Zuletzt gekauft", systemImage: "clock", action: onRecent)
+                        } else {
+                            recentButton(onRecent)
+                        }
+                    }
                     field
                 }
                 if let onShop { shopButton(onShop) }
@@ -180,11 +189,12 @@ public struct EntryBar: View {
         .fontWidth(isLarge ? .condensed : .standard)
         .padding(.horizontal, Metrics.barHorizontalMargin)
         .padding(.bottom, focus.wrappedValue ? 8 : 0)
+        .onGeometryChange(for: CGFloat.self, of: \.size.width) { width = $0 }
     }
 
     private var field: some View {
         HStack(spacing: 9) {
-            if !focus.wrappedValue {
+            if !focus.wrappedValue, !isTight {
                 Image(systemName: "plus").fontWeight(.medium).accessibilityHidden(true)
             }
             TextField(
@@ -200,8 +210,8 @@ public struct EntryBar: View {
             .autocorrectionDisabled()
             .onSubmit(onSubmit)
         }
-        .font(.system(size: fontSize))
-        .padding(.horizontal, 14)
+        .font(.system(size: isTight ? fontSize * 14 / 18 : fontSize))
+        .padding(.horizontal, isTight ? 12 : 14)
         .frame(maxWidth: .infinity, minHeight: height)
         .contentShape(.capsule)
         .onTapGesture { focus.wrappedValue = true }
@@ -351,6 +361,7 @@ public struct NoticeLine: View {
 /// Leere Liste: Papiertüte und Einladung zum Tippen.
 public struct EmptyListPrompt: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.isPlain) private var isPlain
     let isFirstLaunch: Bool
 
     /// - Parameter isFirstLaunch: Ohne „Zuletzt gekauft“ darunter ist die Tüte größer.
@@ -358,7 +369,7 @@ public struct EmptyListPrompt: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            ItemImage(.placeholder, size: dynamicTypeSize.isAccessibilitySize ? 104 : isFirstLaunch ? 216 : 190)
+            ItemImage(.placeholder, size: isPlain || dynamicTypeSize.isAccessibilitySize ? 104 : isFirstLaunch ? 216 : 190)
                 .frame(maxWidth: .infinity)
                 .padding(.bottom, 14)
             Text("Was soll mit?").typeRole(.name)

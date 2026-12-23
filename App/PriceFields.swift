@@ -150,7 +150,7 @@ struct PriceFields: View {
             }
         } label: {
             HStack(spacing: 4) {
-                Text(draft.unit ?? "Einheit")
+                Text(draft.unit ?? "Einheit").lineLimit(1).fixedSize()
                 Image(systemName: "chevron.up.chevron.down")
             }
             .frame(minHeight: 44)

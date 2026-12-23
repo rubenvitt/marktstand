@@ -3,6 +3,9 @@ import MarktstandStore
 import SwiftUI
 import WidgetKit
 
+/// Wie in der App gewählt. Den Hintergrund des Widgets erreicht die Umgebung des Inhalts nicht sicher, deshalb setzt ihn jede Fläche selbst.
+private var isPlain: Bool { SharedState.look == .plain }
+
 struct ListWidgetView: View {
     @Environment(\.widgetFamily) private var family
     @Environment(\.widgetRenderingMode) private var renderingMode
@@ -11,6 +14,7 @@ struct ListWidgetView: View {
     var body: some View {
         content
             .environment(\.isMonochrome, renderingMode != .fullColor)
+            .environment(\.isPlain, isPlain)
             // Die Fläche wächst nicht mit, größere Schrift schnitte nur mehr ab.
             .dynamicTypeSize(...DynamicTypeSize.xLarge)
     }
@@ -91,7 +95,7 @@ private struct Surfaces<Shapes: View>: ViewModifier {
     func body(content: Content) -> some View {
         content
             .background { if !showsBackground { shapes(true) } }
-            .containerBackground(for: .widget) { shapes(false) }
+            .containerBackground(for: .widget) { shapes(false).environment(\.isPlain, isPlain) }
     }
 }
 
@@ -275,7 +279,7 @@ private struct DoneView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .padding(16)
         .department(.produce)
-        .containerBackground(for: .widget) { Rectangle().fill(Department.produce.surface) }
+        .containerBackground(for: .widget) { Rectangle().fill(Department.produce.surface).environment(\.isPlain, isPlain) }
     }
 }
 
@@ -306,7 +310,7 @@ private struct HintView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             .padding(16)
             .department(.other)
-            .containerBackground(for: .widget) { Rectangle().fill(Department.other.surface) }
+            .containerBackground(for: .widget) { Rectangle().fill(Department.other.surface).environment(\.isPlain, isPlain) }
         }
     }
 }

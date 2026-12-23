@@ -10,10 +10,11 @@ final class WideTests: XCTestCase {
         continueAfterFailure = false
     }
 
-    private func launch(_ sample: String?, landscape: Bool = true) {
+    private func launch(_ sample: String?, landscape: Bool = true, look: String? = nil) {
         XCUIDevice.shared.orientation = landscape ? .landscapeLeft : .portrait
         app.launchArguments = ["-testStore", "wide", "-resetStore", "YES", "-AppleLanguages", "(de)", "-AppleLocale", "de_DE"]
         if let sample { app.launchArguments += ["-sample", sample] }
+        if let look { app.launchArguments += ["-look", look] }
         app.launch()
         XCTAssertTrue(field.waitForExistence(timeout: 15))
         // Das System merkt sich die Fenstergröße eines abgebrochenen Laufs.
@@ -150,6 +151,16 @@ final class WideTests: XCTestCase {
         XCTAssertTrue(app.buttons["Einkauf beenden"].waitForExistence(timeout: 5))
         app.typeKey("e", modifierFlags: [.command, .shift])
         XCTAssertTrue(field.waitForExistence(timeout: 5))
+    }
+
+    func testPlainLook() {
+        launch("dicht", look: "plain")
+        XCTAssertTrue(item("Tomaten").waitForExistence(timeout: 10))
+        attachScreenshot("schlicht-ipad")
+        app.buttons["Einkaufen"].tap()
+        item("Tomaten", in: "shopping-item").tap()
+        XCTAssertTrue(app.staticTexts["1 von 25"].waitForExistence(timeout: 5))
+        attachScreenshot("schlicht-ipad-einkaufen")
     }
 
     /// Das zweite Fenster zeigt eine andere Liste, das erste behält seine.

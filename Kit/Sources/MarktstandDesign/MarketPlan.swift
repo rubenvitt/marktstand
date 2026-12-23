@@ -28,8 +28,9 @@ public struct MarketPlan: Equatable, Sendable {
     /// - Parameters:
     ///   - textScale: Wuchs der Schrift gegenüber der Standardgröße.
     ///   - denseWidth: Schmalste Spalte der dichten Stufe. Beim Einkaufen breiter, weil vor der Menge noch der Kreis steht.
+    ///   - isPlain: Schlichte Ansicht, einzeilige Artikel in breiten Spalten ohne gestreckte Reihen.
     ///   - isAccessibilitySize: Ab AX1 bekommt jede Abteilung ihre eigene Reihe.
-    public init(_ counts: [(department: Department, count: Int)], in size: CGSize, textScale: CGFloat = 1, isAccessibilitySize: Bool = false, denseWidth: CGFloat = 205) {
+    public init(_ counts: [(department: Department, count: Int)], in size: CGSize, textScale: CGFloat = 1, isPlain: Bool = false, isAccessibilitySize: Bool = false, denseWidth: CGFloat = 205) {
         guard !counts.isEmpty, size.width > 0 else { return }
         if isAccessibilitySize {
             columns = max(1, Int(size.width / 460))
@@ -37,6 +38,11 @@ public struct MarketPlan: Equatable, Sendable {
             return
         }
         func columnRange(narrowest: CGFloat) -> ClosedRange<Int> { 1...max(1, Int(size.width / (narrowest * textScale))) }
+        if isPlain {
+            columns = columnRange(narrowest: 300).upperBound
+            rows = Self.rows(counts, columns: columns, line: 56 * textScale).rows
+            return
+        }
         for image in Self.imageHeights {
             let scale = Self.nameScale(image)
             let line = image + (30 * scale + 22) * textScale + 24

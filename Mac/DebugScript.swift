@@ -65,7 +65,7 @@ import SwiftUI
         // Inhalt der Menüleiste in einem gewöhnlichen Fenster.
         case "menubarContent":
             guard case .success(let model) = AppDelegate.model, let lists = AppDelegate.lists else { return }
-            let window = NSWindow(contentViewController: NSHostingController(rootView: QuickAdd(model: model, lists: lists, showsList: true)))
+            let window = NSWindow(contentViewController: NSHostingController(rootView: QuickAdd(model: model, lists: lists, showsList: true).marketLook(model, asks: false)))
             window.isReleasedWhenClosed = false
             window.title = "Menüleiste"
             window.makeKeyAndOrderFront(nil)

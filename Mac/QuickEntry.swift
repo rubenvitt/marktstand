@@ -191,12 +191,11 @@ private struct SuggestionRow: View {
     var body: some View {
         let request = suggestion.request
         let existing = window.items?.first { $0.state.isOpen && articleKey(for: $0.state.name) == articleKey(for: request.name) }
-        let ink = suggestion.department.ink
         Button(action: action) {
             HStack(spacing: 12) {
                 ItemImage(.of(window.library?.artwork(for: request.name)), fitting: CGSize(width: 46, height: 40)).frame(width: 50)
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(request.name).font(.system(size: 19, weight: .bold)).fontWidth(.condensed).lineLimit(1)
+                    Text(request.name).font(.system(size: 19, weight: .bold)).marketWidth().lineLimit(1)
                     Text(status(existing)).font(.system(size: 12, weight: .medium)).lineLimit(1)
                 }
                 Spacer(minLength: 8)
@@ -213,9 +212,7 @@ private struct SuggestionRow: View {
         .buttonStyle(.plain)
         .onHover { isHovered = $0 }
         .background {
-            Slant(edge: isFirst ? .flat : edge, height: 7)
-                .fill(suggestion.department.surface)
-                .overlay { Slant(edge: isFirst ? .flat : edge, height: 7).fill(ink.opacity(isHighlighted ? 0.18 : isHovered ? 0.08 : 0)) }
+            SlantedSurface(edge: isFirst ? .flat : edge, height: 7, color: suggestion.department.surface, highlight: isHighlighted ? 0.18 : isHovered ? 0.08 : 0)
                 .padding(.bottom, -8)
         }
         .department(suggestion.department)
@@ -227,6 +224,25 @@ private struct SuggestionRow: View {
         guard let existing else { return suggestion.department.title }
         let total = suggestion.request.total(on: existing.state.quantity)
         return "Steht drauf" + (total.map { ", macht \($0.text)" } ?? "")
+    }
+}
+
+/// Fläche einer Abteilung. In der schlichten Ansicht gerade, mit feiner Linie statt Farbwechsel.
+struct SlantedSurface: View {
+    @Environment(\.isPlain) private var isPlain
+    @Environment(\.department) private var department
+    let edge: Slant.Edge
+    let height: CGFloat
+    let color: AdaptiveColor
+    var highlight = 0.0
+
+    var body: some View {
+        let shape = Slant(edge: isPlain ? .flat : edge, height: height)
+        shape.fill(color)
+            .overlay { if highlight > 0 { shape.fill(department.ink.opacity(highlight)) } }
+            .overlay(alignment: .top) {
+                if isPlain, edge != .flat { Rectangle().fill(department.ink.opacity(0.13)).frame(height: 1).padding(.horizontal, 14) }
+            }
     }
 }
 

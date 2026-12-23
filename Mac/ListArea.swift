@@ -115,17 +115,18 @@ private struct Shelf: View {
     let zoom: Double
     let isFocused: Bool
     let focusList: () -> Void
+    @Environment(\.isPlain) private var isPlain
     @State private var isTargeted = false
 
     var body: some View {
         let isWide = width >= 620 * zoom
-        let slope = Shelf.slope(width + insets.leading + insets.trailing)
+        let slope = isPlain ? 0 : Shelf.slope(width + insets.leading + insets.trailing)
         let layout = isWide ? AnyLayout(HStackLayout(alignment: .top, spacing: 12)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
         VStack(alignment: .leading, spacing: 0) {
             if index == 0 { ListHeader(window: window, zoom: zoom) }
             layout {
                 label.frame(width: isWide ? 168 * zoom : nil, alignment: .leading)
-                TileGrid(minimum: (window.isDense ? 216 : 172) * zoom) {
+                TileGrid(minimum: (isPlain ? 260 : window.isDense ? 216 : 172) * zoom) {
                     ForEach(section.entries) { entry in
                         Tile(window: window, entry: entry, zoom: zoom, isFocused: isFocused, focusList: focusList)
                             .id(entry.id)
@@ -142,9 +143,7 @@ private struct Shelf: View {
         .padding(.trailing, insets.trailing + 20)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background {
-            Slant(edge: Slant.edge(at: index), height: slope)
-                .fill(section.department.surface)
-                .overlay { if isTargeted { Slant(edge: Slant.edge(at: index), height: slope).fill(section.department.ink.opacity(0.16)) } }
+            SlantedSurface(edge: Slant.edge(at: index), height: slope, color: section.department.surface, highlight: isTargeted ? 0.16 : 0)
                 .padding(.top, index == 0 ? -1000 : 0)
                 .padding(.bottom, isLast ? -1000 : -slope)
         }
@@ -162,10 +161,13 @@ private struct Shelf: View {
 
     private var label: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(section.department.title)
-                .font(.system(size: 21 * zoom, weight: .bold))
-                .fontWidth(.condensed)
-                .fixedSize(horizontal: false, vertical: true)
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                DepartmentDot(section.department)
+                Text(section.department.title)
+                    .font(.system(size: (isPlain ? 16 : 21) * zoom, weight: isPlain ? .semibold : .bold))
+                    .marketWidth()
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             Text(isTargeted ? "Hierher" : PriceSum(section.entries, window.prices).text ?? countText(section.entries.count))
                 .font(.system(size: 13 * zoom, weight: .medium))
         }
@@ -177,6 +179,7 @@ private struct Shelf: View {
 
 /// Name der Liste, Zahl, Summe und Hinweise.
 private struct ListHeader: View {
+    @Environment(\.isPlain) private var isPlain
     let window: ListWindow
     let zoom: Double
 
@@ -184,8 +187,8 @@ private struct ListHeader: View {
         let sum = PriceSum(window.sections.flatMap(\.entries), window.prices)
         VStack(alignment: .leading, spacing: 2) {
             Text(window.list?.state.name ?? "")
-                .font(.system(size: 54 * zoom, weight: .heavy))
-                .fontWidth(.condensed)
+                .font(.system(size: (isPlain ? 34 : 54) * zoom, weight: isPlain ? .bold : .heavy))
+                .marketWidth()
                 .lineLimit(2)
                 .minimumScaleFactor(0.6)
                 .accessibilityAddTraits(.isHeader)
@@ -284,8 +287,11 @@ struct Tile: View {
     let isFocused: Bool
     let focusList: () -> Void
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.isPlain) private var isPlain
     @State private var isHovered = false
 
+    /// Schlicht bleibt jeder Artikel eine Zeile, auch in einer kurzen Liste.
+    private var isRow: Bool { window.isDense || isPlain }
     private var isSelected: Bool { window.selection.contains(entry.id) }
 
     var body: some View {
@@ -293,10 +299,14 @@ struct Tile: View {
         let ink = entry.department.ink
         let shape = RoundedRectangle(cornerRadius: 16)
         Group {
-            if window.isDense {
+            if isRow {
                 HStack(spacing: 10) {
-                    ItemImage(content.artwork, fitting: CGSize(width: 58 * zoom, height: 50 * zoom)).frame(width: 60 * zoom, height: 52 * zoom)
-                    text(content, name: 20, detail: 14)
+                    if isPlain {
+                        PlainImage(content.artwork, department: entry.department, size: 40 * zoom)
+                    } else {
+                        ItemImage(content.artwork, fitting: CGSize(width: 58 * zoom, height: 50 * zoom)).frame(width: 60 * zoom, height: 52 * zoom)
+                    }
+                    text(content, name: isPlain ? 16 : 20, detail: isPlain ? 13 : 14)
                     Spacer(minLength: 0)
                     checkButton
                 }
@@ -312,7 +322,7 @@ struct Tile: View {
             }
         }
         .padding(8)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: window.isDense ? .leading : .topLeading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: isRow ? .leading : .topLeading)
         .background { shape.fill(ink.opacity(isSelected ? 0.16 : isHovered ? 0.07 : 0)) }
         .overlay {
             if isSelected, isFocused || contrast == .increased { shape.strokeBorder(ink, lineWidth: contrast == .increased ? 3 : 2) }
@@ -345,11 +355,11 @@ struct Tile: View {
             // Erst etwas kleiner, dann mit Silbentrennung umbrechen, nie abschneiden.
             ViewThatFits(in: .horizontal) {
                 ForEach([1, 0.9], id: \.self) { scale in
-                    Text(content.name).font(.system(size: name * zoom * scale, weight: .bold)).lineLimit(1)
+                    Text(content.name).font(.system(size: name * zoom * scale, weight: isPlain ? .semibold : .bold)).lineLimit(1)
                 }
-                Text(content.name.softHyphenated).font(.system(size: name * zoom * 0.9, weight: .bold)).fixedSize(horizontal: false, vertical: true)
+                Text(content.name.softHyphenated).font(.system(size: name * zoom * 0.9, weight: isPlain ? .semibold : .bold)).fixedSize(horizontal: false, vertical: true)
             }
-            .fontWidth(.condensed)
+            .marketWidth()
             // In dicht steht der Preis nur je Abteilung und gesamt.
             let details = [content.quantity, window.isDense ? nil : content.price].compactMap(\.self).filter { !$0.isEmpty }
             if !details.isEmpty { Text(details.joined(separator: " · ")).font(.system(size: detail * zoom, weight: .medium)).lineLimit(2) }
@@ -426,7 +436,7 @@ private struct EmptyShelf: View {
                     HStack(alignment: .bottom, spacing: 28) {
                         ItemImage(.placeholder, size: 190)
                         VStack(alignment: .leading, spacing: 4) {
-                            Text("Was soll mit?").font(.system(size: 34, weight: .bold)).fontWidth(.condensed)
+                            Text("Was soll mit?").font(.system(size: 34, weight: .bold)).marketWidth()
                             Text("Tipp einfach los oder füg eine ganze Liste ein. Text aus anderen Apps kannst du hierher ziehen.")
                                 .font(.system(size: 16, weight: .medium))
                                 .frame(maxWidth: 340, alignment: .leading)
@@ -445,7 +455,7 @@ private struct EmptyShelf: View {
             .department(.produce)
             if !recent.isEmpty {
                 VStack(alignment: .leading, spacing: 10) {
-                    Text("Zuletzt gekauft").font(.system(size: 21, weight: .bold)).fontWidth(.condensed).accessibilityAddTraits(.isHeader)
+                    Text("Zuletzt gekauft").font(.system(size: 21, weight: .bold)).marketWidth().accessibilityAddTraits(.isHeader)
                     TileGrid(minimum: 180) { ForEach(recent) { RecentTile(window: window, suggestion: $0) } }
                 }
                 .padding(.top, 34)
@@ -453,7 +463,7 @@ private struct EmptyShelf: View {
                 .padding(.trailing, insets.trailing + 20)
                 .padding(.bottom, 400)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background { Slant(edge: .rising, height: 36).fill(Department.bakery.surface).padding(.bottom, -1000) }
+                .background { SlantedSurface(edge: .rising, height: 36, color: Department.bakery.surface).padding(.bottom, -1000) }
                 .department(.bakery)
             }
         }
@@ -478,7 +488,7 @@ struct RecentTile: View {
                 ItemImage(.of(window.library?.artwork(for: request.name)), fitting: CGSize(width: 46, height: 42), state: onList.isEmpty ? .available : .added)
                     .frame(width: 50, height: 46)
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(request.name).font(.system(size: 18, weight: .bold)).fontWidth(.condensed).lineLimit(1)
+                    Text(request.name).font(.system(size: 18, weight: .bold)).marketWidth().lineLimit(1)
                     Label(onList.isEmpty ? request.initial?.text ?? "Hinzufügen" : "drauf", systemImage: onList.isEmpty ? "plus.circle.fill" : "checkmark")
                         .font(.system(size: 13, weight: .medium))
                 }

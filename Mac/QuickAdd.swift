@@ -89,7 +89,7 @@ struct QuickAdd: View {
                     }
                     .padding(.top, index == 0 ? 6 : 12)
                     .padding(.bottom, 4)
-                    .background { Slant(edge: Slant.edge(at: index), height: 9).fill(section.department.surface).padding(.bottom, -10) }
+                    .background { SlantedSurface(edge: Slant.edge(at: index), height: 9, color: section.department.surface).padding(.bottom, -10) }
                     .department(section.department)
                 }
             }
@@ -109,7 +109,7 @@ private struct QuickRow: View {
         Button { window.check([entry]) } label: {
             HStack(spacing: 10) {
                 ItemImage(.of(entry.artwork), fitting: CGSize(width: 32, height: 28)).frame(width: 36, height: 30)
-                Text(entry.name).font(.system(size: 17, weight: .bold)).fontWidth(.condensed).lineLimit(1)
+                Text(entry.name).font(.system(size: 17, weight: .bold)).marketWidth().lineLimit(1)
                 Text(entry.detail).font(.system(size: 13, weight: .medium)).lineLimit(1)
                 Spacer(minLength: 4)
                 Image(systemName: isHovered ? "checkmark.circle" : "circle").font(.system(size: 16))
@@ -147,7 +147,7 @@ final class QuickPanel: NSPanel {
         new.hidesOnDeactivate = false
         new.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         new.title = "Schnell hinzufügen"
-        new.contentView = NSHostingView(rootView: QuickAdd(model: model, lists: lists, showsList: false) { new.orderOut(nil) }
+        new.contentView = NSHostingView(rootView: QuickAdd(model: model, lists: lists, showsList: false) { new.orderOut(nil) }.marketLook(model, asks: false)
             .clipShape(.rect(cornerRadius: 26))
             .glassEffect(.regular, in: .rect(cornerRadius: 26))
             .padding(24)

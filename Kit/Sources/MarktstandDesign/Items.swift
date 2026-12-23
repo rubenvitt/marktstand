@@ -159,6 +159,7 @@ extension String {
 /// Artikel der dichten Stufe: Ware links, Name und Menge rechts. In einen `ItemGrid` stellen.
 public struct DenseItem: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.isPlain) private var isPlain
     let item: ItemContent
     let action: () -> Void
 
@@ -179,6 +180,8 @@ public struct DenseItem: View {
         ItemButton(item: item, action: action) {
             if dynamicTypeSize.isAccessibilitySize {
                 AccessibilityItem(item: item)
+            } else if isPlain {
+                PlainRow(item: item).padding(.trailing, Metrics.margin - ItemGrid.trailing)
             } else {
                 HStack(alignment: .bottom, spacing: 8) {
                     // Das Bild darf nach oben und zur Seite über seinen Platz hinausragen.
@@ -204,6 +207,7 @@ public struct DenseItem: View {
 /// Artikel der großen Stufe: Ware über dem Namen, als Einzelware mit `spansRow` rechts daneben.
 public struct LargeItem: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.isPlain) private var isPlain
     let item: ItemContent
     let spansRow: Bool
     let action: () -> Void
@@ -218,6 +222,8 @@ public struct LargeItem: View {
         ItemButton(item: item, action: action) {
             if dynamicTypeSize.isAccessibilitySize {
                 AccessibilityItem(item: item)
+            } else if isPlain {
+                PlainRow(item: item).padding(.trailing, Metrics.margin - ItemGrid.trailing)
             } else if spansRow {
                 HStack(alignment: .center, spacing: 8) {
                     text
@@ -238,7 +244,7 @@ public struct LargeItem: View {
             }
         }
         .spansGridRow(spansRow || dynamicTypeSize.isAccessibilitySize)
-        .layoutValue(key: HasImageOnTop.self, value: !spansRow && !dynamicTypeSize.isAccessibilitySize)
+        .layoutValue(key: HasImageOnTop.self, value: !spansRow && !isPlain && !dynamicTypeSize.isAccessibilitySize)
     }
 
     private var text: some View {

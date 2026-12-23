@@ -8,6 +8,7 @@ struct Sidebar: View {
     let window: ListWindow
     let lists: Lists
     @Binding var listID: String?
+    @Environment(\.isPlain) private var isPlain
     @Environment(\.openWindow) private var openWindow
     @State private var leaving: ShoppingList?
     @State private var sorting: ShoppingList?
@@ -74,7 +75,7 @@ struct Sidebar: View {
                 .font(.system(size: 10, weight: .semibold))
                 .frame(width: 24, height: 24)
                 .department(color)
-                .background { Slant(edge: .rising, height: 5).fill(color.surface).clipShape(.rect(cornerRadius: 6)) }
+                .background { if !isPlain { Slant(edge: .rising, height: 5).fill(color.surface).clipShape(.rect(cornerRadius: 6)) } }
         }
         .badge(lists.counts[list.id] ?? 0)
         .help(list.summary)

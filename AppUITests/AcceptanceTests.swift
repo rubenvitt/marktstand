@@ -10,10 +10,11 @@ final class AcceptanceTests: XCTestCase {
         continueAfterFailure = false
     }
 
-    private func launch(reset: Bool, sample: String? = nil) {
+    private func launch(reset: Bool, sample: String? = nil, look: String? = nil) {
         app.launchArguments = ["-testStore", "uitest", "-AppleLanguages", "(de)", "-AppleLocale", "de_DE"]
         if reset { app.launchArguments += ["-resetStore", "YES"] }
         if let sample { app.launchArguments += ["-sample", sample] }
+        if let look { app.launchArguments += ["-look", look] }
         app.launch()
     }
 
@@ -336,6 +337,57 @@ final class AcceptanceTests: XCTestCase {
         sleep(2)
         XCTAssertTrue(app.buttons["Fleisch & Fisch, fertig"].exists)
         attachScreenshot("zugeklappt")
+    }
+
+    /// Beim ersten Start wählt man „Schlicht“, danach läuft ein ganzer Einkauf darin.
+    func testPlainLookFromTheFirstLaunch() {
+        launch(reset: true, sample: "dicht", look: "ask")
+        XCTAssertTrue(app.buttons["look-plain"].waitForExistence(timeout: 10), "Die Frage nach der Ansicht fehlt")
+        attachScreenshot("schlicht-frage")
+        app.buttons["look-plain"].tap()
+        XCTAssertTrue(app.buttons["look-plain"].isSelected)
+        app.buttons["Los geht’s"].tap()
+        XCTAssertTrue(app.buttons["Einkaufen"].waitForExistence(timeout: 5))
+        sleep(1)
+        attachScreenshot("schlicht-liste")
+        // Eine Zeile je Artikel: gleiche Höhe, untereinander.
+        let (first, second) = (item("Tomaten").frame, item("Bananen").frame)
+        XCTAssertEqual(first.minX, second.minX, accuracy: 1)
+        XCTAssertEqual(first.height, second.height, accuracy: 1)
+
+        field.tap()
+        field.typeText("mil")
+        XCTAssertTrue(app.buttons["suggestion-first"].waitForExistence(timeout: 5))
+        attachScreenshot("schlicht-eingabe")
+        app.buttons["suggestion-first"].tap()
+        app.buttons["Schließen"].tap()
+
+        app.buttons["Einkaufen"].tap()
+        XCTAssertTrue(app.staticTexts["0 von 25"].waitForExistence(timeout: 5))
+        for name in ["Tomaten", "Äpfel"] { item(name, in: "shopping-item").tap() }
+        XCTAssertTrue(app.staticTexts["2 von 25"].waitForExistence(timeout: 5))
+        sleep(2)
+        attachScreenshot("schlicht-einkaufen")
+        app.buttons["Einkauf beenden"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Zuletzt gekauft"].waitForExistence(timeout: 5))
+        app.buttons["Zuletzt gekauft"].tap()
+        sleep(1)
+        attachScreenshot("schlicht-zuletzt")
+        app.buttons["Schließen"].tap()
+        item("Bananen").tap()
+        sleep(1)
+        attachScreenshot("schlicht-bearbeiten")
+        app.swipeDown(velocity: .fast)
+
+        // In den Einstellungen geht es zurück zu „Bunt“.
+        app.buttons.matching(NSPredicate(format: "label CONTAINS 'Wocheneinkauf'")).firstMatch.tap()
+        app.buttons["Einstellungen"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["look-colorful"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["look-plain"].isSelected)
+        sleep(1)
+        attachScreenshot("schlicht-einstellungen")
+        app.buttons["look-colorful"].tap()
+        XCTAssertTrue(app.buttons["look-colorful"].isSelected)
     }
 
     func testTypingPerformance() {

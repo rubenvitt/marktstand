@@ -54,6 +54,7 @@ struct RootView: View {
         }
         .onChange(of: currentID) { reloadWidgets() }
         .messageAlert(model, isCovered: showsLists)
+        .marketLook(model)
     }
 
     @ViewBuilder private var content: some View {

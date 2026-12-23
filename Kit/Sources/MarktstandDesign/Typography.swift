@@ -36,6 +36,25 @@ public enum TypeRole: Sendable {
         }
     }
 
+    /// Ohne schmale Schrift braucht ein Name mehr Breite, die schlichte Ansicht setzt ihn kleiner.
+    var plainScale: CGFloat {
+        switch self {
+        case .title: 0.8
+        case .name: 0.77
+        case .nameDense: 0.9
+        default: 1
+        }
+    }
+
+    var plainWeight: Font.Weight {
+        switch self {
+        case .title: .bold
+        case .current, .name, .nameDense, .section: .semibold
+        case .currentDetail: .medium
+        case .quantity, .quantityDense: .regular
+        }
+    }
+
     /// AX5: Titel 60, Namen 56, alles Übrige 49.
     var accessibilityTextStyle: Font.TextStyle {
         switch self {
@@ -48,6 +67,7 @@ public enum TypeRole: Sendable {
 
 private struct TypeRoleModifier: ViewModifier {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.isPlain) private var isPlain
     @ScaledMetric private var size: CGFloat
     let role: TypeRole
     let weight: Font.Weight?
@@ -60,11 +80,12 @@ private struct TypeRoleModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         let accessible = dynamicTypeSize.isAccessibilitySize
+        let isCondensed = accessible || role.isCondensed && !isPlain
         content
-            .font(accessible ? .system(role.accessibilityTextStyle) : .system(size: size))
-            .fontWeight(weight ?? role.weight)
-            .fontWidth(role.isCondensed || accessible ? .condensed : .standard)
-            .lineHeight(role.isCondensed || accessible ? .multiple(factor: 1.05) : nil)
+            .font(accessible ? .system(role.accessibilityTextStyle) : .system(size: isPlain ? size * role.plainScale : size))
+            .fontWeight(weight ?? (isPlain ? role.plainWeight : role.weight))
+            .fontWidth(isCondensed ? .condensed : .standard)
+            .lineHeight(isCondensed ? .multiple(factor: 1.05) : nil)
     }
 }
 
@@ -72,6 +93,16 @@ extension View {
     public func typeRole(_ role: TypeRole, scale: CGFloat = 1, weight: Font.Weight? = nil) -> some View {
         modifier(TypeRoleModifier(role: role, scale: scale, weight: weight))
     }
+}
+
+private struct MarketWidth: ViewModifier {
+    @Environment(\.isPlain) private var isPlain
+    func body(content: Content) -> some View { content.fontWidth(isPlain ? .standard : .condensed) }
+}
+
+extension View {
+    /// Schmale Schrift, außer in der schlichten Ansicht. Für eigene Größen, sonst `typeRole`.
+    public func marketWidth() -> some View { modifier(MarketWidth()) }
 }
 
 /// Name, der erst stufenweise kleiner wird und dann mit Silbentrennung umbricht. Nie abgeschnitten.

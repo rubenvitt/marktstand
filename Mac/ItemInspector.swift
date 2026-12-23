@@ -98,7 +98,7 @@ private struct InspectorHead<Name: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             ItemImage(artwork, fitting: CGSize(width: 190, height: 130)).frame(maxWidth: .infinity, minHeight: 130)
-            name.font(.system(size: 30, weight: .bold)).fontWidth(.condensed)
+            name.font(.system(size: 30, weight: .bold)).marketWidth()
             Text(department.title).font(.system(size: 13, weight: .medium))
         }
         .padding(.horizontal, 20)
@@ -106,7 +106,7 @@ private struct InspectorHead<Name: View>: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background {
             // Kopfüber, dann liegt der Schnitt unten.
-            Slant(edge: .falling, height: 14).fill(department.surface).scaleEffect(y: -1).padding(.top, -400)
+            SlantedSurface(edge: .falling, height: 14, color: department.surface).scaleEffect(y: -1).padding(.top, -400)
         }
         .department(department)
         .tint(department.ink)

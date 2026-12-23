@@ -4,14 +4,23 @@ import SwiftUI
 public struct AdaptiveColor: ShapeStyle, Hashable {
     let light: UInt32
     let dark: UInt32
+    /// Werte der schlichten Ansicht, wo sie abweichen.
+    private var plainLight: UInt32?
+    private var plainDark: UInt32?
 
     init(_ light: UInt32, _ dark: UInt32) {
         self.light = light
         self.dark = dark
     }
 
-    public func color(for scheme: ColorScheme) -> Color {
-        let hex = scheme == .dark ? dark : light
+    func plain(_ light: UInt32, _ dark: UInt32) -> AdaptiveColor {
+        var copy = self
+        (copy.plainLight, copy.plainDark) = (light, dark)
+        return copy
+    }
+
+    public func color(for scheme: ColorScheme, isPlain: Bool = false) -> Color {
+        let hex = scheme == .dark ? (isPlain ? plainDark : nil) ?? dark : (isPlain ? plainLight : nil) ?? light
         return Color(
             .sRGB,
             red: Double(hex >> 16 & 0xFF) / 255,
@@ -21,7 +30,7 @@ public struct AdaptiveColor: ShapeStyle, Hashable {
     }
 
     public func resolve(in environment: EnvironmentValues) -> Color {
-        color(for: environment.colorScheme)
+        color(for: environment.colorScheme, isPlain: environment.isPlain)
     }
 }
 
@@ -35,8 +44,18 @@ extension AdaptiveColor {
 }
 
 extension Department {
-    public var surface: AdaptiveColor { colors.surface }
-    public var ink: AdaptiveColor { colors.ink }
+    public var surface: AdaptiveColor { colors.surface.plain(0xFFFFFF, 0x141518) }
+    public var ink: AdaptiveColor { colors.ink.plain(0x1A2230, 0xF2F3F5) }
+    /// Kleine Marke statt einer Fläche. In der schlichten Ansicht hell etwas dunkler als die Fläche, damit sie auf Weiß trägt.
+    public var accent: AdaptiveColor {
+        let surface = colors.surface
+        return surface.plain(surface.light.mapChannels { $0 * 78 / 100 }, surface.light)
+    }
+    /// Zarte Unterlage kleiner Bilder in der schlichten Ansicht. Ohne sie verschwände weiße Ware auf Weiß.
+    var tile: AdaptiveColor {
+        let surface = colors.surface
+        return surface.plain(surface.light.mapChannels { 255 - (255 - $0) * 45 / 100 }, surface.dark.mapChannels { min(255, $0 + 14) })
+    }
 
     private var colors: (surface: AdaptiveColor, ink: AdaptiveColor) {
         switch self {
@@ -54,6 +73,12 @@ extension Department {
         case .other: (.init(0xC9C7CD, 0x28272B), .init(0x26242B, 0xEEECF2))
         case .own(let own): own.color.colors
         }
+    }
+}
+
+extension UInt32 {
+    fileprivate func mapChannels(_ transform: (UInt32) -> UInt32) -> UInt32 {
+        [16, 8, 0].reduce(0) { $0 | transform(self >> $1 & 0xFF) << $1 }
     }
 }
 

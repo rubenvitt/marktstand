@@ -17,6 +17,7 @@ struct ListScreen: View {
     @Environment(\.accessibilityReduceMotion) var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @Environment(\.dynamicTypeSize) var dynamicTypeSize
+    @Environment(\.isPlain) var isPlain
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.undoManager) var undoManager
     @ScaledMetric(relativeTo: .title3) var textScale: CGFloat = 1
@@ -213,7 +214,7 @@ struct ListScreen: View {
                 if index == 0 {
                     header(countText(openCount))
                     notices
-                    DepartmentLabel(section.department.title, sum: sum).padding(.top, arrangement.isDense ? 8 : 16)
+                    DepartmentLabel(section.department.title, sum: sum).padding(.top, isPlain ? 24 : arrangement.isDense ? 8 : 16)
                 }
                 ItemGrid {
                     ForEach(Array(section.entries.enumerated()), id: \.element.id) { position, entry in
@@ -280,7 +281,7 @@ struct ListScreen: View {
 
     @ViewBuilder private var empty: some View {
         let recent = list.isWritable ? library.recent(limit: 8, excluding: []) : []
-        DepartmentBand(.produce, edge: .flat, isLast: !list.isWritable) {
+        DepartmentBand(.produce, edge: .flat, isLast: !list.isWritable || isPlain && recent.isEmpty) {
             header(countText(0))
             notices
             if list.isWritable {
@@ -290,7 +291,9 @@ struct ListScreen: View {
             }
         }
         if list.isWritable {
-            if recent.isEmpty {
+            if recent.isEmpty, isPlain {
+                EmptyView()
+            } else if recent.isEmpty {
                 ForEach(Array([Department.bakery, .chilled, .pantry, .drugstore].enumerated()), id: \.element) {
                     DepartmentBand($1, edge: .at($0 + 1), isLast: $0 == 3) { Color.clear.frame(height: 70) }
                 }

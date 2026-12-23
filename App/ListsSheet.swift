@@ -163,6 +163,7 @@ struct SettingsEntry: View {
         NavigationStack {
             List {
                 NavigationLink("Bilder und Abteilungen") { SmartSettingsView(store: model.store, queue: model.smart) }
+                LookSettings(model: model)
                 PriceSettings(model: model)
                 #if DEBUG
                 Section("Nur in Testversionen") {

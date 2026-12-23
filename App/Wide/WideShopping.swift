@@ -11,6 +11,7 @@ struct WideShopping: View {
     let toggle: (ListEntry, ListSection) -> Void
     let close: () -> Void
 
+    @Environment(\.isPlain) private var isPlain
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @ScaledMetric(relativeTo: .title3) private var textScale: CGFloat = 1
     @State private var board = CGSize.zero
@@ -46,7 +47,7 @@ struct WideShopping: View {
         // Abgehaktes zählt mit: So bleibt die Aufteilung während des ganzen Einkaufs dieselbe.
         let plan = MarketPlan(
             sections.map { ($0.department, $0.entries.count) }, in: board, textScale: textScale,
-            isAccessibilitySize: dynamicTypeSize.isAccessibilitySize, denseWidth: 235)
+            isPlain: isPlain, isAccessibilitySize: dynamicTypeSize.isAccessibilitySize, denseWidth: 235)
         return ScrollView {
             if board.width > 0 {
                 MarketBoard(

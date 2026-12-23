@@ -101,9 +101,10 @@ public struct DepartmentBand<Content: View>: View {
 }
 
 /// Zwei Einzelwaren benachbarter Abteilungen in einer Reihe, getrennt durch einen steilen Schnitt.
-/// Ab AX1 stehen sie als zwei Flächen untereinander.
+/// Ab AX1 und in der schlichten Ansicht stehen sie als zwei Flächen untereinander.
 public struct DepartmentPairBand<Leading: View, Trailing: View>: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.isPlain) private var isPlain
     @State private var width: CGFloat = 0
     let leadingDepartment: Department
     let trailingDepartment: Department
@@ -125,7 +126,7 @@ public struct DepartmentPairBand<Leading: View, Trailing: View>: View {
     }
 
     public var body: some View {
-        if dynamicTypeSize.isAccessibilitySize {
+        if isPlain || dynamicTypeSize.isAccessibilitySize {
             VStack(spacing: 0) {
                 DepartmentBand(leadingDepartment, edge: edge) { ItemGrid { leading } }
                 DepartmentBand(trailingDepartment, edge: edge.flipped, isLast: isLast) { ItemGrid { trailing } }
@@ -148,22 +149,25 @@ public struct DepartmentPairBand<Leading: View, Trailing: View>: View {
 }
 
 struct BandBackground: View {
+    @Environment(\.isPlain) private var isPlain
     let department: Department
     let edge: BandEdge
     let isLast: Bool
     var cut: CGFloat?
 
     var body: some View {
-        BandShape(edge: edge, cut: cut)
+        BandShape(edge: isPlain ? .flat : edge, cut: cut)
             .fill(department.surface)
             .padding(.top, edge == .flat ? -Metrics.overscroll : 0)
             .padding(.bottom, isLast ? -Metrics.overscroll : -Metrics.underlap)
+            .overlay(alignment: .top) { if edge != .flat { PlainDivider() } }
     }
 }
 
 /// Name der Abteilung, rechts die Summe.
 public struct DepartmentLabel: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.department) private var department
     let title: String
     let sum: String?
 
@@ -173,7 +177,8 @@ public struct DepartmentLabel: View {
     }
 
     public var body: some View {
-        HStack(alignment: .firstTextBaseline) {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            if title == department.title { DepartmentDot(department) }
             Text(title)
             if let sum, !dynamicTypeSize.isAccessibilitySize {
                 Spacer()

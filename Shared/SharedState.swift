@@ -8,6 +8,7 @@ let appGroup = "group.dev.rubeen.marktstand"
 /// Was App und Widget außer der Datenbank teilen.
 enum SharedState {
     static let currentListKey = "currentList"
+    static let lookKey = "look"
     // `UserDefaults` ist selbst threadsicher.
     #if os(macOS)
     /// Ohne Widgets braucht der Mac keine App Group, und schon der Zugriff darauf löste eine Rückfrage des Systems aus.
@@ -18,6 +19,20 @@ enum SharedState {
 
     /// Zuletzt geöffnete Liste.
     static var currentList: String? { defaults.string(forKey: currentListKey) }
+
+    /// `nil`, solange niemand gewählt hat. Gilt nur für dieses Gerät.
+    static var look: MarketLook? {
+        get {
+            #if DEBUG
+            // Tests sehen „Bunt“, `-look plain` oder mit `-look ask` die Frage vom ersten Start.
+            if UserDefaults.standard.string(forKey: "testStore") != nil {
+                return MarketLook(rawValue: UserDefaults.standard.string(forKey: lookKey) ?? MarketLook.colorful.rawValue)
+            }
+            #endif
+            return defaults.string(forKey: lookKey).flatMap(MarketLook.init)
+        }
+        set { defaults.set(newValue?.rawValue, forKey: lookKey) }
+    }
 
     static func url(forList id: String) -> URL? { URL(string: "marktstand://list/\(id)") }
 

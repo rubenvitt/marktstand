@@ -147,7 +147,7 @@ private struct Recents: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Zuletzt gekauft").font(.system(size: 21, weight: .bold)).fontWidth(.condensed)
+            Text("Zuletzt gekauft").font(.system(size: 21, weight: .bold)).marketWidth()
             if suggestions.isEmpty {
                 Text("Alles davon steht schon drauf.").foregroundStyle(.secondary)
             } else {

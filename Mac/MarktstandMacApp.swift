@@ -8,7 +8,7 @@ struct MarktstandMacApp: App {
     var body: some Scene {
         // Je Liste ein Fenster. macOS stellt Fenster samt Liste nach einem Neustart wieder her.
         WindowGroup(id: MainWindow.id, for: String.self) { $listID in
-            withModel { MainWindow(model: $0, lists: $1, listID: $listID) }
+            withModel { MainWindow(model: $0, lists: $1, listID: $listID).marketLook($0) }
         }
         .defaultSize(width: 1120, height: 780)
         .windowToolbarStyle(.unified)
@@ -18,7 +18,7 @@ struct MarktstandMacApp: App {
         Settings { withModel { model, _ in SettingsWindow(model: model) } }
 
         MenuBarExtra("Marktstand", systemImage: "basket", isInserted: $showsMenuBarExtra) {
-            withModel { QuickAdd(model: $0, lists: $1, showsList: true) }
+            withModel { QuickAdd(model: $0, lists: $1, showsList: true).marketLook($0, asks: false) }
         }
         .menuBarExtraStyle(.window)
     }

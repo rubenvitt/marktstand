@@ -49,6 +49,15 @@ viewBox 96, Ware 2 bis 94, kein Strich, höchstens 12 Formen und 6 Farben aus de
 ## Bewegung
 Abhaken: Ware fällt 24 pt und verblasst (0,25 s), Loch bleibt. Zuklappen: Feder 0,35 s. Hinzufügen: Ware springt aus dem Bild in die Liste, das Loch bleibt. Eingaben laufen weiter. Reduzierte Bewegung: nur Überblenden.
 
+## Schlichte Ansicht
+Wahl beim ersten Start und in den Einstellungen („Ansicht“), je Gerät gespeichert. `\.isPlain` in der Umgebung schaltet Farben, Schrift, Kanten und Artikel um, die Bildschirme bleiben dieselben.
+- **Fläche:** eine für alles, hell `#FFFFFF`, dunkel `#141518`, Text `#1A2230`/`#F2F3F5`. Keine Schnitte, zwischen Abteilungen eine Linie von 1 pt (13 %, bei erhöhtem Kontrast 50 %).
+- **Farbe:** nur ein Punkt vor dem Namen der Abteilung und eine zarte Unterlage unter dem Bild. Die Unterlage muss bleiben: Weiße Ware verschwände sonst auf Weiß.
+- **Schrift:** normale Breite, halbfett statt fett, Titel 32, Name 18.
+- **Artikel:** eine Zeile von 52 pt (Einkaufen 60), Bild 40, Menge rechts. Passt beides nicht nebeneinander, steht die Menge unter dem Namen. Groß und dicht sehen gleich aus.
+- **iPad:** dieselben Zeilen in Spalten ab 300 pt, nichts wird auf die Fensterhöhe gestreckt.
+- **Uhr:** bleibt bunt.
+
 ## Mac
 - Bänder über die ganze Breite, Glas nur für Werkzeugleiste, Eingabe und Seitenleiste. Name der Abteilung links als Spalte, unter 620 pt Breite darüber. Kacheln in gleich breiten Spalten (groß ab 172 pt, dicht ab 216 pt).
 - Schnitt 4 % der Breite, höchstens 40 pt, sonst entstehen auf breiten Fenstern leere Keile.

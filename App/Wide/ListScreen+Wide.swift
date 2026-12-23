@@ -29,7 +29,7 @@ extension ListScreen {
             }
             // Der Marktstand hat eine feste Breite. Ohne `minWidth` hielte er das Fenster offen, wenn der Inspector Platz braucht.
             .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
-            .onChange(of: PlanInput(size: boardSize, header: headerHeight, textScale: textScale, isLarge: dynamicTypeSize.isAccessibilitySize), initial: true) {
+            .onChange(of: PlanInput(size: boardSize, header: headerHeight, textScale: textScale, isLarge: dynamicTypeSize.isAccessibilitySize, isPlain: isPlain), initial: true) {
                 rebuildPlan()
             }
             .onChange(of: sections) {
@@ -45,6 +45,7 @@ extension ListScreen {
         var header: CGFloat
         var textScale: CGFloat
         var isLarge: Bool
+        var isPlain: Bool
     }
 
     func rebuildPlan() {
@@ -52,7 +53,7 @@ extension ListScreen {
         let new = MarketPlan(
             sections.map { ($0.department, $0.entries.count) },
             in: CGSize(width: boardSize.width, height: boardSize.height - headerHeight - barSpace),
-            textScale: textScale, isAccessibilitySize: dynamicTypeSize.isAccessibilitySize)
+            textScale: textScale, isPlain: isPlain, isAccessibilitySize: dynamicTypeSize.isAccessibilitySize)
         guard new != plan else { return }
         withAnimation(plan.rows.isEmpty ? nil : Motion.layout(reduceMotion: reduceMotion)) { plan = new }
     }

@@ -23,6 +23,13 @@ final class AppModel {
     /// Nach `articleKey`, auch wenn die Anzeige ausgeschaltet ist.
     private(set) var prices: [String: Price] = [:]
     var showsPrices: Bool { didSet { UserDefaults.standard.set(showsPrices, forKey: ListStore.showsPricesKey) } }
+    /// `nil` bis zur Wahl beim ersten Start.
+    var look = SharedState.look {
+        didSet {
+            SharedState.look = look
+            reloadWidgets()
+        }
+    }
     /// Für alles, was Preise zeigt.
     var visiblePrices: [String: Price] { showsPrices ? prices : [:] }
     /// Erklärt in einem Satz, warum gerade nichts abgeglichen wird.
