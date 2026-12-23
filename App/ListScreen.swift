@@ -382,14 +382,18 @@ struct ListScreen: View {
         SuggestionBoard(
             draft.suggestions.map(content),
             ownTitle: draft.requests.count > 1 ? "Alle \(draft.requests.count) hinzufügen"
-                : draft.offersOwn ? "„\(draft.requests.last?.name ?? "")“ hinzufügen" : nil,
-            ownDepartment: draft.requests.last.map { library.department(for: $0.name) } ?? .other,
+                : (draft.literal ?? (draft.offersOwn ? draft.requests.last : nil)).map { "„\($0.name)“ hinzufügen" },
+            ownDepartment: (draft.requests.count > 1 ? draft.requests.last : draft.literal ?? draft.requests.last)
+                .map { library.department(for: $0.name) } ?? .other,
             isFlat: hasFlatSuggestions,
             choose: { chosen in
                 guard let suggestion = draft.suggestions.first(where: { $0.id == chosen.id }) else { return }
                 add(draft.requests(choosing: suggestion))
             },
-            addOwn: submit)
+            addOwn: {
+                // Mehrere auf einmal werden verbessert, ein einzelner Artikel kommt auf Wunsch wie getippt.
+                if draft.requests.count == 1, let literal = draft.literal { add([literal]) } else { submit() }
+            })
     }
 
     private func content(_ suggestion: Suggestion) -> SuggestionContent {

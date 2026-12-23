@@ -101,6 +101,27 @@ final class AcceptanceTests: XCTestCase {
         waitForCount(8, "item")
     }
 
+    func testTypoBecomesTheKnownArticle() {
+        launch(reset: true)
+        XCTAssertTrue(app.buttons["Einkauf"].waitForExistence(timeout: 10))
+        field.tap()
+        field.typeText("Milch\n")
+        XCTAssertTrue(item("Milch").waitForExistence(timeout: 5))
+        field.typeText("Mlich\n")
+        waitForValue("2 l", of: item("Milch"))
+        waitForCount(1, "item")
+
+        // Wer es wirklich so meint, bekommt es wie getippt.
+        field.typeText("Tomatne")
+        let own = app.buttons["suggestion-own"]
+        XCTAssertTrue(own.waitForExistence(timeout: 5))
+        XCTAssertEqual(app.buttons["suggestion-first"].label, "Tomaten")
+        attachScreenshot("vertippt")
+        own.tap()
+        XCTAssertTrue(item("Tomatne").waitForExistence(timeout: 5))
+        waitForCount(2, "item")
+    }
+
     func testDeleteCanBeUndone() {
         launch(reset: true, sample: "gross")
         XCTAssertTrue(item("Milch").waitForExistence(timeout: 10))
