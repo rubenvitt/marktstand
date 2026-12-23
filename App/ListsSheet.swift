@@ -21,7 +21,7 @@ struct ListsSheet: View {
     @State private var showsSettings = false
 
     /// Farben nur zur Unterscheidung, ohne Bedeutung.
-    private static let colors: [Department] = [.bakery, .chilled, .pantry, .drinks, .drugstore, .frozen, .sweets, .household]
+    static let colors: [Department] = [.bakery, .chilled, .pantry, .drinks, .drugstore, .frozen, .sweets, .household]
 
     var body: some View {
         ScrollView {
@@ -152,7 +152,7 @@ struct ListsSheet: View {
 }
 
 /// Einstieg für die Einstellungen, der Inhalt entsteht unter App/Settings.
-private struct SettingsEntry: View {
+struct SettingsEntry: View {
     let model: AppModel
     #if DEBUG
     @State private var showsSyncTest = false

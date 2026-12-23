@@ -194,7 +194,7 @@ private extension SmartService {
         }
     }
 
-    var privacy: String {
+    @MainActor var privacy: String {
         switch self {
         case .jev: "Für Artikel, die die App nicht kennt, gehen der Name und bis zu fünf ähnliche eigene Zuordnungen an TypeSafe, sonst nichts. Der Schlüssel bleibt auf diesem \(Platform.device)."
         case .claude: "Für Artikel ohne Bild gehen Name und Abteilung an Anthropic. Passt keine Abteilung, gehen der Name und die Namen aller Abteilungen dieser Liste dorthin, und Claude legt bei Bedarf eine neue an. Sonst nichts. Bild und Abteilung sehen alle, die die Liste teilen. Der Schlüssel bleibt auf diesem \(Platform.device)."

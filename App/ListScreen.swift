@@ -11,32 +11,46 @@ struct ListScreen: View {
     let model: AppModel
     let list: ShoppingList
     let library: ArticleLibrary
+    var columns: Binding<NavigationSplitViewVisibility> = .constant(.automatic)
     let showLists: () -> Void
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceMotion) var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.dynamicTypeSize) var dynamicTypeSize
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.undoManager) var undoManager
+    @ScaledMetric(relativeTo: .title3) var textScale: CGFloat = 1
     @Environment(\.scenePhase) private var scenePhase
 
-    @State private var items: [Item]?
-    @State private var sections: [ListSection] = []
+    // Ohne `private`, was auch das breite Layout braucht (App/Wide/ListScreen+Wide.swift).
+    @State var items: [Item]?
+    @State var sections: [ListSection] = []
     @State private var arrangement = Arrangement()
 
-    @State private var text = ""
-    @State private var draft = EntryDraft()
+    @State var text = ""
+    @State var draft = EntryDraft()
     @State private var typing: OSSignpostIntervalState?
     @State private var adding: OSSignpostIntervalState?
-    @FocusState private var isTyping: Bool
+    @FocusState var isTyping: Bool
     /// Beim Öffnen festgehalten, damit Angetipptes als Loch stehen bleibt.
-    @State private var recents: [Suggestion]?
+    @State var recents: [Suggestion]?
     @State private var addedID: String?
 
-    @State private var undo: Undo?
-    @State private var editing: ListEntry?
-    @State private var trip: ShoppingTrip?
+    @State var undo: Undo?
+    @State var editing: ListEntry?
+    @State var trip: ShoppingTrip?
     @State private var share: CKShare?
-    @State private var isPreparingShare = false
+    @State var isPreparingShare = false
     @State private var decidesOnRemoved = false
+
+    @State var plan = MarketPlan()
+    @State var headerHeight: CGFloat = 0
+    /// Ohne Leisten und Tastatur, nur danach richtet sich `plan`.
+    @State var boardSize = CGSize.zero
+    /// Was die Tastatur davon frei lässt.
+    @State var visibleHeight: CGFloat = 0
+    @State var inspectorLink = InspectorLink {}
+    @State var menuTarget = ListMenu.Target()
 
     /// Stufe und Plätze seit dem letzten Öffnen. Hinzufügen, Abhaken und iCloud ändern daran nichts.
     private struct Arrangement {
@@ -51,13 +65,16 @@ struct ListScreen: View {
         var known: [UUID?]
     }
 
-    private var openCount: Int { sections.reduce(0) { $0 + $1.entries.count } }
+    /// Auf dem iPhone nie: Es dreht sich nicht.
+    var isWide: Bool { hasSidebar && sizeClass != .compact }
+    var openCount: Int { sections.reduce(0) { $0 + $1.entries.count } }
     private var headerDepartment: Department { sections.first?.department ?? .produce }
 
     var body: some View {
         Group {
             if let trip, let items {
-                ShoppingScreen(model: model, list: list, library: library, trip: trip, items: trip.items(from: items), close: endTrip)
+                ShoppingScreen(
+                    model: model, list: list, library: library, trip: trip, isWide: isWide, items: trip.items(from: items), close: endTrip)
             } else {
                 listAndEntry
             }
@@ -69,9 +86,10 @@ struct ListScreen: View {
             // Nur echte Rückkehr zählt als Öffnen, nicht ein kurzer Blick ins Kontrollzentrum.
             if old == .background || new == .background { if !isTyping, recents == nil { arrange() } }
         }
-        .sheet(item: $editing) { entry in
+        .sheet(item: isWide ? .constant(nil) : $editing) { entry in
             ItemEditor(model: model, library: library, entry: entry) { delete($0) }
         }
+        .modifier(WideChrome(screen: self))
         .sheet(isPresented: Binding { share != nil } set: { if !$0 { share = nil } }, onDismiss: model.sync) {
             if let share, let cloud = model.cloud {
                 SharingView(share: share, container: cloud.transport.container, store: model.store)
@@ -85,7 +103,9 @@ struct ListScreen: View {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(spacing: 0) {
-                    if !text.isEmpty, !draft.suggestions.isEmpty {
+                    if isWide {
+                        wideBoard
+                    } else if !text.isEmpty, !draft.suggestions.isEmpty {
                         suggestions
                     } else if let recents {
                         recentScreen(recents)
@@ -124,10 +144,7 @@ struct ListScreen: View {
     private var bottom: some View {
         VStack(spacing: 8) {
             if let undo {
-                UndoNotice(undo.message) {
-                    model.perform { try model.store.takeBack(undo.items) }
-                    self.undo = nil
-                }
+                UndoNotice(undo.message) { revert(undo) }
                 .id(undo.id)
                 .transition(.opacity)
             }
@@ -136,6 +153,7 @@ struct ListScreen: View {
                     text: $text, focus: $isTyping, onSubmit: submit, onRecent: recentAction, onShop: shopAction, onClose: closeAction)
             }
         }
+        .modifier(WideBar(screen: self))
         .animation(.easeInOut(duration: 0.2), value: undo)
         .task(id: undo) {
             guard undo != nil else { return }
@@ -144,11 +162,13 @@ struct ListScreen: View {
         }
     }
 
-    private var isEntering: Bool { isTyping || !text.isEmpty || recents != nil }
+    var isEntering: Bool { isTyping || !text.isEmpty || recents != nil }
 
     /// Bei großer Schrift liegt die Eingabe hinter dieser Taste, dann braucht es sie auch ohne frühere Käufe.
     private var recentAction: (() -> Void)? {
         guard !isEntering, !sections.isEmpty, library.hasUsage || dynamicTypeSize > .xLarge else { return nil }
+        // Im breiten Layout bleibt das Feld immer stehen, „Zuletzt gekauft“ zieht bei großer Schrift in die Symbolleiste.
+        if isWide, dynamicTypeSize > .xLarge { return nil }
         return { openRecents() }
     }
 
@@ -220,14 +240,12 @@ struct ListScreen: View {
         }
     }
 
-    @ViewBuilder private func entryActions(_ entry: ListEntry) -> some View {
-        Button("Abhaken", systemImage: "checkmark") {
-            act("\(entry.name) abgehakt", on: entry.items) { try model.store.check(entry.items) }
-        }
+    @ViewBuilder func entryActions(_ entry: ListEntry) -> some View {
+        Button("Abhaken", systemImage: "checkmark") { check(entry) }
         Button("Löschen", systemImage: "trash", role: .destructive) { delete(entry.items) }
     }
 
-    @ViewBuilder private var notices: some View {
+    @ViewBuilder var notices: some View {
         let all = items ?? []
         let blocked = all.filter { $0.isBlocked && $0.state.isOpen }
         let noted = all.filter { $0.notice != nil }
@@ -238,7 +256,7 @@ struct ListScreen: View {
                 NoticeLine("Du kannst diese Liste ansehen, aber nicht ändern.")
             }
             if !blocked.isEmpty {
-                NoticeLine("Nicht abgeglichen, nur auf diesem iPhone: \(blocked.map(\.state.name).joined(separator: ", ")).")
+                NoticeLine("Nicht abgeglichen, nur auf diesem \(Platform.device): \(blocked.map(\.state.name).joined(separator: ", ")).")
             }
             ForEach(noted.prefix(3)) { item in
                 NoticeLine("\(item.state.name): \(item.notice?.replacing("\n", with: " ") ?? "")", actionTitle: "Verstanden") {
@@ -279,7 +297,7 @@ struct ListScreen: View {
         }
     }
 
-    @ViewBuilder private func recentScreen(_ recents: [Suggestion]) -> some View {
+    @ViewBuilder func recentScreen(_ recents: [Suggestion]) -> some View {
         let groups = grouped(recents)
         let hasTapped = recents.contains { openEntry(named: $0.request.name) != nil }
         let first = groups.first
@@ -353,19 +371,20 @@ struct ListScreen: View {
         }
     }
 
-    private func openRecents() {
+    func openRecents() {
         recents = library.recent(limit: 16, excluding: Set(sections.flatMap(\.entries).map { articleKey(for: $0.name) }))
         if recents?.isEmpty == true { isTyping = true }
     }
 
     // MARK: - Eingabe
 
-    private var suggestions: some View {
+    var suggestions: some View {
         SuggestionBoard(
             draft.suggestions.map(content),
             ownTitle: draft.requests.count > 1 ? "Alle \(draft.requests.count) hinzufügen"
                 : draft.offersOwn ? "„\(draft.requests.last?.name ?? "")“ hinzufügen" : nil,
             ownDepartment: draft.requests.last.map { library.department(for: $0.name) } ?? .other,
+            isFlat: hasFlatSuggestions,
             choose: { chosen in
                 guard let suggestion = draft.suggestions.first(where: { $0.id == chosen.id }) else { return }
                 add(draft.requests(choosing: suggestion))
@@ -419,7 +438,7 @@ struct ListScreen: View {
         add(library.requests(for: text))
     }
 
-    private func add(_ requests: [ArticleRequest]) {
+    func add(_ requests: [ArticleRequest]) {
         guard !requests.isEmpty else { return }
         adding = Signposts.poster.beginInterval(Signposts.adding)
         model.perform {
@@ -430,11 +449,12 @@ struct ListScreen: View {
         AccessibilityNotification.Announcement("\(requests.map(\.name).formatted(.list(type: .and))) drauf").post()
     }
 
-    private func closeEntry() {
+    func closeEntry() {
         text = ""
         isTyping = false
         recents = nil
         settleFirstArrangement()
+        if isWide { rebuildPlan() }
     }
 
     // MARK: - Stand
@@ -473,6 +493,7 @@ struct ListScreen: View {
         arrangement = Arrangement(
             isDense: isDense, wasEmpty: sections.isEmpty, departments: Set(sections.map(\.department)),
             fullRows: Set(sections.filter { $0.entries.count == 1 }.map { $0.entries[0].id }))
+        if isWide { rebuildPlan() }
     }
 
     /// Einzige Ausnahme von `arrange` beim Öffnen: Eine leere Liste kennt ihre Stufe erst, wenn die Eingabe schließt.
@@ -483,23 +504,26 @@ struct ListScreen: View {
 
     // MARK: - Handlungen
 
-    private func act(_ message: String, on items: [Item], _ action: () throws -> Void) {
+    func act(_ message: String, on items: [Item], from department: Department? = nil, _ action: () throws -> Void) {
         model.perform {
             try action()
-            undo = Undo(message: message, items: items)
+            let new = Undo(message: message, items: items, department: department)
+            undo = new
+            registerUndo(new)
         }
     }
 
-    private func delete(_ items: [Item]) {
+    func delete(_ items: [Item]) {
         guard let first = items.first else { return }
+        inspectorLink.commit()
         act("\(first.state.name) von der Liste genommen", on: items) { try model.store.delete(items) }
     }
 
-    private func edit(_ entry: ListEntry) {
+    func edit(_ entry: ListEntry) {
         if list.isWritable { editing = entry } else { model.message = "Diese Liste ist schreibgeschützt." }
     }
 
-    private func openSharing() {
+    func openSharing() {
         isPreparingShare = true
         Task {
             share = await model.share(for: list)
@@ -507,7 +531,7 @@ struct ListScreen: View {
         }
     }
 
-    private func startTrip() {
+    func startTrip() {
         undo = nil
         // Wer kurz auf die Liste schaut und weiter einkauft, behält seine Löcher.
         var new = StoredTrip.load(for: list.id).flatMap { $0.isRecent ? $0 : nil }
@@ -528,7 +552,7 @@ struct ListScreen: View {
         startTrip()
     }
 
-    private func endTrip() {
+    func endTrip() {
         if var ended = trip {
             ended.isActive = false
             StoredTrip.save(sections.isEmpty ? nil : ended, for: list.id)
@@ -542,4 +566,6 @@ struct Undo: Equatable {
     let id = UUID()
     let message: String
     let items: [Item]
+    /// Nach dem Umsortieren die vorherige Abteilung.
+    var department: Department?
 }

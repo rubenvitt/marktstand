@@ -56,3 +56,18 @@ Abhaken: Ware fällt 24 pt und verblasst (0,25 s), Loch bleibt, dann wächst die
 - Zeiger: 7 % Tinte beim Überfahren, 16 % und Rand bei Auswahl. Der Haken erscheint nur dort, sein Platz bleibt immer frei.
 - Größe über ⌘+ und ⌘−, 80 bis 200 %, statt Dynamic Type.
 - Inspector: Kopf in Farbe und Schnitt der Abteilung, darunter gewöhnliche Mac-Felder.
+
+## Breites Layout (iPad)
+**Idee:** Der Marktstand steht als Ganzes im Fenster. Mehrere Abteilungen teilen sich eine Reihe, getrennt durch den steilen Schnitt, den „Zuletzt gekauft“ und die Vorschläge schon haben. Gelesen wird in Ladenreihenfolge von links nach rechts, dann die nächste Reihe. Verworfen: eine waagerechte Theke (Überblick nur durch Scrollen) und breitere iPhone-Bänder (aufgeblasen, viel leere Fläche).
+
+- **Aufteilung (`MarketPlan`):** Breite nach Artikelzahl. Es gilt die größte Ware, mit der alles ohne Scrollen passt: Bild 72 bis 264 pt über dem Namen, der bis 1,7-fach mitwächst. Reicht das nicht, dicht mit Bild links (1,5- bis 1-fach), erst danach wird gescrollt. Übriger Platz verteilt sich auf die Reihen.
+- **Ruhe:** Neu aufgeteilt wird nur beim Öffnen, bei anderer Fenstergröße, für eine neue Abteilung und wenn die Eingabe schließt. Abhaken räumt nichts um, ein leerer Stand bleibt bis dahin stehen.
+- **Schnitt:** Oberkante 3,2 % der Breite (höchstens 38 pt), Richtung wechselt je Reihe. Seitlicher Schnitt 24 pt Neigung über die ganze Höhe. Flächen laufen unter Seitenleiste und Inspector weiter.
+- **Glas** nur für Seitenleiste, Symbolleiste und Eingabeleiste (höchstens 640 pt, mittig). Vorschläge und „Zuletzt gekauft“ öffnen sich als Tafel darüber, der Stand bleibt sichtbar. Beim Tippen tritt zurück, was nicht passt (35 %).
+- **Inspector statt Blatt:** speichert jede Änderung nach 0,4 s, einen neuen Namen erst beim Schließen. Er blendet die Seitenleiste aus.
+- **Auswahl** ist Fläche (16 %) und Rahmen 2 pt in Textfarbe. Unter dem Zeiger 8 % und eine runde Taste zum Abhaken.
+- **Einkaufen:** Der nächste Artikel steht fest mit Haken von 120 pt, quer links, hoch oben. Daneben der Stand, der bei langen Listen mitscrollt, der nächste ist umrandet. Spalten sind hier mindestens 235 statt 205 pt breit, weil vor der Menge der Kreis steht. Nichts klappt zu oder wandert, fertige Stände tragen einen Haken.
+- **Schmal:** Unter der regulären Breite gilt die iPhone-Ansicht samt Blättern. Eingabe und Auswahl bleiben dabei erhalten.
+- **Ab AX1:** eine Abteilung je Reihe, eine oder zwei Spalten ab 460 pt.
+- **Tastatur:** ⌘N neuer Artikel, ⌘F suchen, ⇧⌘E einkaufen, ⌘Y zuletzt gekauft, ⌥⌘↓ und ⌥⌘↑ wählen, ⌘K abhaken und weiter, ⇧⌘K von der Liste, ⌘Z zurück, ⌘1 bis ⌘9 Liste, ⇧⌘N neue Liste, ⌥⌘N neues Fenster, ⌘. schließt.
+- **Bilder:** `docs/design/app/ipad-*.png`, erzeugt von `WideScreenshots`.

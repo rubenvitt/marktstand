@@ -6,11 +6,11 @@ import UIKit
 #endif
 import MarktstandStore
 
-/// Was iPhone und Mac verschieden machen, damit `AppModel` für beide gilt.
+/// Was iPhone, iPad und Mac verschieden machen, damit `AppModel` für alle gilt.
 @MainActor enum Platform {
     #if os(macOS)
-    nonisolated static let device = "Mac"
-    nonisolated static let systemSettings = "Systemeinstellungen"
+    static let device = "Mac"
+    static let systemSettings = "Systemeinstellungen"
     /// Ein Mac hält Apps nicht an.
     static let isInBackground = false
 
@@ -29,8 +29,8 @@ import MarktstandStore
         return { ProcessInfo.processInfo.endActivity(activity) }
     }
     #else
-    nonisolated static let device = "iPhone"
-    nonisolated static let systemSettings = "iOS-Einstellungen"
+    static let device = UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone"
+    static let systemSettings = device == "iPad" ? "iPad-Einstellungen" : "iOS-Einstellungen"
     static var isInBackground: Bool { UIApplication.shared.applicationState == .background }
 
     #if targetEnvironment(simulator)

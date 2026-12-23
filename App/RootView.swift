@@ -5,14 +5,30 @@ import SwiftUI
 /// Wählt die Liste aus und hält alles, was über einer einzelnen Liste steht.
 struct RootView: View {
     @Bindable var model: AppModel
+    @Binding var windowListID: String?
+    @Environment(\.dynamicTypeSize) private var typeSize
     @AppStorage(SharedState.currentListKey, store: SharedState.defaults) private var currentID = ""
     @State private var lists: [ShoppingList] = []
     /// Letzter Stand der Datenbank. `lists` behält beim Löschen der letzten Liste die alte, bis die neue da ist.
     @State private var overview: ListOverview?
     @State private var showsLists = false
+    @State private var columns = NavigationSplitViewVisibility.automatic
+    @State private var compactColumn = NavigationSplitViewColumn.detail
+    @State private var menuID = UUID()
+    @State private var isCreating = false
     @State private var generated: (listID: String, articles: GeneratedArticles)?
 
-    private var current: ShoppingList? { lists.first { $0.id == currentID } ?? lists.first }
+    private var current: ShoppingList? { lists.first { $0.id == windowID } ?? lists.first { $0.id == currentID } ?? lists.first }
+    /// Nur iPad und Mac kennen mehrere Fenster.
+    private var windowID: String? { hasSidebar ? windowListID : nil }
+
+    /// Gilt für dieses Fenster und als zuletzt geöffnete Liste auch für Widgets und Siri.
+    private func show(_ id: String) {
+        currentID = id
+        guard hasSidebar else { return }
+        windowListID = id
+        compactColumn = .detail
+    }
 
     var body: some View {
         Group {
@@ -27,11 +43,12 @@ struct RootView: View {
             if needsDefaultList { model.perform { try model.store.ensureList(named: "Einkauf") } }
         }
         .onOpenURL { url in
-            if let id = SharedState.listID(from: url) { model.requestedList = id }
+            if let id = SharedState.listID(from: url) { show(id); showsLists = false }
         }
         .onChange(of: model.requestedList, initial: true) { _, id in
-            guard let id else { return }
-            currentID = id
+            // Mehrere Fenster hören zu, nur das erste folgt.
+            guard let id, model.requestedList == id else { return }
+            show(id)
             showsLists = false
             model.requestedList = nil
         }
@@ -41,12 +58,26 @@ struct RootView: View {
 
     @ViewBuilder private var content: some View {
         if let current, let library {
-            ListScreen(model: model, list: current, library: library) { showsLists = true }
-                .id(current.id)
-                .task(id: current.id) { await observeGenerated(current.id) }
-                .sheet(isPresented: $showsLists) {
-                    ListsSheet(model: model, lists: lists, currentID: current.id) { currentID = $0 }
+            Group {
+                if hasSidebar {
+                    // Auch im schmalsten Fenster dieselbe Hülle, sonst ginge beim Verkleinern die Eingabe verloren.
+                    NavigationSplitView(columnVisibility: $columns, preferredCompactColumn: $compactColumn) {
+                        ListSidebar(model: model, lists: lists, currentID: current.id, isCreating: $isCreating, select: show)
+                            .navigationSplitViewColumnWidth(min: 240, ideal: typeSize.isAccessibilitySize ? 420 : 280, max: typeSize.isAccessibilitySize ? 480 : 340)
+                    } detail: {
+                        ListScreen(model: model, list: current, library: library, columns: $columns) { showsLists = true }.id(current.id)
+                    }
+                    .focusedSceneValue(\.windowMenu, WindowMenu(windowID: menuID, lists: lists, select: show) { isCreating = true })
+                    // Steht fest, sobald das Fenster eine Liste zeigt. Sonst wechselte es mit der Wahl in einem anderen Fenster.
+                    .onChange(of: current.id, initial: true) { _, id in if windowListID == nil { windowListID = id } }
+                } else {
+                    ListScreen(model: model, list: current, library: library) { showsLists = true }.id(current.id)
                 }
+            }
+            .task(id: current.id) { await observeGenerated(current.id) }
+            .sheet(isPresented: $showsLists) {
+                ListsSheet(model: model, lists: lists, currentID: current.id, select: show)
+            }
         } else {
             ZStack {
                 Color(uiColor: .systemBackground).ignoresSafeArea()
@@ -82,7 +113,7 @@ struct RootView: View {
                 if new.isEmpty { continue }
                 // Wer gerade eine Einladung angenommen hat, will diese Liste sehen.
                 let joined = new.first { list in list.scope == .shared && !lists.contains { $0.id == list.id } }
-                if !lists.isEmpty, let joined { currentID = joined.id }
+                if !lists.isEmpty, let joined { show(joined.id) }
                 lists = new
             }
         } catch {

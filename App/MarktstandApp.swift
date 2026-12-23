@@ -8,15 +8,17 @@ struct MarktstandApp: App {
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
-        WindowGroup {
+        // Je Fenster eine Liste. Auf dem iPhone bleibt der Wert ungenutzt.
+        WindowGroup(id: "list", for: String.self) { $listID in
             switch delegate.model {
-            case .success(let model): RootView(model: model)
+            case .success(let model): RootView(model: model, windowListID: $listID)
             case .failure:
                 ContentUnavailableView(
                     "Datenbank nicht lesbar", systemImage: "exclamationmark.triangle",
                     description: Text("Deine Listen wurden nicht verändert. Starte die App neu oder aktualisiere sie."))
             }
         }
+        .commands { if hasSidebar { MarketCommands() } }
         .onChange(of: scenePhase) { _, phase in
             guard case .success(let model) = delegate.model else { return }
             switch phase {

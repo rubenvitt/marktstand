@@ -37,17 +37,21 @@ public struct SuggestionBoard: View {
     let suggestions: [SuggestionContent]
     let ownTitle: String?
     let ownDepartment: Department
+    let isFlat: Bool
     let choose: (SuggestionContent) -> Void
     let addOwn: () -> Void
 
-    /// - Parameter ownTitle: „„Tom“ hinzufügen“, `nil` wenn die Eingabe schon ein Vorschlag ist.
+    /// - Parameters:
+    ///   - ownTitle: „„Tom“ hinzufügen“, `nil` wenn die Eingabe schon ein Vorschlag ist.
+    ///   - isFlat: Der beste Vorschlag in einer Zeile, wenn die Tastatur quer wenig Höhe lässt.
     public init(
-        _ suggestions: [SuggestionContent], ownTitle: String?, ownDepartment: Department = .other,
+        _ suggestions: [SuggestionContent], ownTitle: String?, ownDepartment: Department = .other, isFlat: Bool = false,
         choose: @escaping (SuggestionContent) -> Void, addOwn: @escaping () -> Void
     ) {
         self.suggestions = suggestions
         self.ownTitle = ownTitle
         self.ownDepartment = ownDepartment
+        self.isFlat = isFlat
         self.choose = choose
         self.addOwn = addOwn
     }
@@ -56,7 +60,7 @@ public struct SuggestionBoard: View {
         let others = Array(suggestions.dropFirst().prefix(3))
         VStack(spacing: 0) {
             if let first = suggestions.first {
-                LeadSuggestion(suggestion: first, isLast: others.isEmpty && ownTitle == nil) { choose(first) }
+                LeadSuggestion(suggestion: first, isLast: others.isEmpty && ownTitle == nil, isFlat: isFlat) { choose(first) }
             }
             if !others.isEmpty {
                 if dynamicTypeSize.isAccessibilitySize {
@@ -120,6 +124,7 @@ private struct LeadSuggestion: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let suggestion: SuggestionContent
     let isLast: Bool
+    let isFlat: Bool
     let action: () -> Void
 
     private var item: ItemContent {
@@ -139,6 +144,16 @@ private struct LeadSuggestion: View {
                                 status
                             }
                             button
+                        }
+                    } else if isFlat {
+                        HStack(spacing: 16) {
+                            VStack(alignment: .leading, spacing: 3) {
+                                title
+                                status
+                            }
+                            Spacer(minLength: 0)
+                            button.layoutPriority(1)
+                            ItemImage(item, fitting: CGSize(width: 96, height: 84))
                         }
                     } else {
                         HStack(alignment: .center, spacing: 4) {
@@ -230,7 +245,8 @@ private struct SmallSuggestions: View {
         }
         .padding(.leading, Metrics.margin)
         .padding(.top, 16)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        // `minWidth`, damit die festen Spalten ein schmaler werdendes Fenster nicht aufhalten.
+        .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
         .background {
             ForEach(Array(suggestions.enumerated()), id: \.element.id) { index, suggestion in
                 if index == 0 {
