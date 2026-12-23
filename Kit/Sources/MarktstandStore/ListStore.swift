@@ -122,6 +122,7 @@ public final class ListStore: Sendable {
         registerSmartMigration(&migrator)
         registerPriceMigration(&migrator)
         registerDefaultListMigration(&migrator)
+        registerSpellingMigration(&migrator)
         return migrator
     }()
 

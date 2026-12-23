@@ -88,10 +88,17 @@ func realWordsStay(typed: String) {
 }
 
 @Test func typosReuseOwnArticles() {
-    let own = library.updated(knownNames: ["Zauberknete", "Tomatne"], corrections: ["milhc": .drinks], usage: [:])
+    let own = library.updated(knownNames: ["Zauberknete"], corrections: [:], usage: [:])
     #expect(own.requests(for: "2 Zauberknette").map(\.name) == ["Zauberknete"])
-    #expect(own.canonicalName(for: "Tomatne") == "Tomatne", "Einmal so gewollt, bleibt es so")
-    #expect(own.canonicalName(for: "Milhc") == "Milhc", "Selbst einsortiert, also gewollt")
+}
+
+/// Schon falsch Eingetragenes, Gekauftes und selbst Einsortiertes darf die Verbesserung nicht verhindern.
+@Test func knownMisspellingsAreCorrectedToo() {
+    let usage = ArticleUsage(name: "Creme fresh", count: 2, lastBought: .now)
+    let own = library.updated(knownNames: ["Creme fresh"], corrections: ["creme fresh": .chilled], usage: ["creme fresh": usage])
+    #expect(own.requests(for: "creme fresh").map(\.name) == ["Crème fraîche"])
+    #expect(own.draft(for: "creme fre").suggestions.map(\.request.name) == ["Crème fraîche"])
+    #expect(own.recent(limit: 4, excluding: []).map(\.request.name) == ["Crème fraîche"])
 }
 
 @Test func typedSpellingStaysAvailable() {

@@ -92,15 +92,26 @@ public struct ArticleLibrary: Sendable {
         var library = self
         library.base = UUID()
         library.corrections = corrections
-        library.usage = usage
+        // Käufe unter falscher Schreibweise zählen für den richtigen Artikel.
+        library.usage = usage.sorted { $0.key < $1.key }.reduce(into: [:]) { result, entry in
+            var usage = entry.value
+            usage.name = catalogName(forMisspelled: usage.name) ?? usage.name
+            let key = articleKey(for: usage.name)
+            if let other = result[key] {
+                usage = usage.lastBought > other.lastBought ? usage : other
+                usage.count = entry.value.count + other.count
+            }
+            result[key] = usage
+        }
         var seen: Set<String> = []
-        let own = (usage.values.map(\.name).sorted() + knownNames).filter {
-            catalogIndex.item(named: $0) == nil && seen.insert(articleKey(for: $0)).inserted
+        // Falschschreibungen bleiben draußen. Sonst wären sie eigene Artikel und würden nie mehr verbessert.
+        let own = (library.usage.values.map(\.name).sorted() + knownNames).filter {
+            catalogIndex.item(named: $0) == nil && seen.insert(articleKey(for: $0)).inserted && catalogName(forMisspelled: $0) == nil
         }
         library.index = own.isEmpty ? catalogIndex : ArticleIndex(own.map {
             CatalogItem(id: "own-" + articleKey(for: $0), name: $0, department: library.department(for: $0))
         } + catalog)
-        library.usageByID = usage.values.reduce(into: [:]) { counts, usage in
+        library.usageByID = library.usage.values.reduce(into: [:]) { counts, usage in
             if let item = library.index.item(named: usage.name) { counts[item.id, default: 0] += usage.count }
         }
         return library
@@ -131,10 +142,13 @@ public struct ArticleLibrary: Sendable {
         return item.name
     }
 
-    /// Was der Nutzer selbst einsortiert hat, heißt auch so. Unter gleich guten Artikeln gewinnt der schon einmal gekaufte.
-    private func correction(of typed: String) -> Spelling? {
-        guard corrections[articleKey(for: typed)] == nil else { return nil }
-        return index.correction(of: typed) { usageByID[$0.id] != nil }
+    /// Unter gleich guten Artikeln gewinnt der schon einmal gekaufte.
+    private func correction(of typed: String) -> Spelling? { index.correction(of: typed) { usageByID[$0.id] != nil } }
+
+    /// „Creme fresh“ heißt im Katalog „Crème fraîche“. `nil`, wenn es nichts zu verbessern gibt.
+    public func catalogName(forMisspelled name: String) -> String? {
+        guard let spelling = catalogIndex.correction(of: name, prefers: { _ in false }) else { return nil }
+        return Self.isSameWord(spelling.text, spelling.item) ? spelling.item.name : spelling.text
     }
 
     private static func isSameWord(_ typed: String, _ item: CatalogItem) -> Bool {
