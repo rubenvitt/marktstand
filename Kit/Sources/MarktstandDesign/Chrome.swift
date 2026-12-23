@@ -188,8 +188,8 @@ public struct EntryBar: View {
                 Image(systemName: "plus").fontWeight(.medium).accessibilityHidden(true)
             }
             TextField(
-                "Was fehlt?", text: $text,
-                prompt: Text("Was fehlt?").foregroundStyle(AdaptiveColor.control)
+                "Was brauchen wir?", text: $text,
+                prompt: Text("Was brauchen wir?").foregroundStyle(AdaptiveColor.control)
             )
             .textFieldStyle(.plain)
             .fontWeight(text.isEmpty ? .regular : .medium)
@@ -206,7 +206,7 @@ public struct EntryBar: View {
         .contentShape(.capsule)
         .onTapGesture { focus.wrappedValue = true }
         .marketGlass()
-        .accessibilityShowsLargeContentViewer { Label("Was fehlt?", systemImage: "plus") }
+        .accessibilityShowsLargeContentViewer { Label("Was brauchen wir?", systemImage: "plus") }
     }
 
     private func recentButton(_ action: @escaping () -> Void) -> some View {
@@ -362,7 +362,7 @@ public struct EmptyListPrompt: View {
                 .frame(maxWidth: .infinity)
                 .padding(.bottom, 14)
             Text("Was soll mit?").typeRole(.name)
-            Text("Tipp unten ein, was fehlt. „Milch, Eier, Brot“ geht auch auf einmal.").typeRole(.quantity)
+            Text("Tipp unten ein, was ihr braucht. „Milch, Eier, Brot“ geht auch auf einmal.").typeRole(.quantity)
         }
         .padding(.horizontal, Metrics.margin)
         .accessibilityElement(children: .combine)

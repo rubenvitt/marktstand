@@ -2,13 +2,12 @@ import SwiftUI
 
 /// Schriftrollen. Bis xxxL wächst das Entwurfsmaß mit der Systemrolle, ab AX1 gilt die Systemgröße direkt.
 public enum TypeRole: Sendable {
-    case title, current, currentDense, currentDetail, name, nameDense, quantity, quantityDense, section
+    case title, current, currentDetail, name, nameDense, quantity, quantityDense, section
 
     var size: CGFloat {
         switch self {
         case .title: 40
         case .current: 60
-        case .currentDense: 52
         case .currentDetail: 21
         case .name: 26
         case .nameDense: 20
@@ -20,7 +19,7 @@ public enum TypeRole: Sendable {
     var weight: Font.Weight {
         switch self {
         case .title: .heavy
-        case .current, .currentDense, .name, .nameDense: .bold
+        case .current, .name, .nameDense: .bold
         case .currentDetail, .quantity, .quantityDense, .section: .medium
         }
     }
@@ -29,7 +28,7 @@ public enum TypeRole: Sendable {
 
     var textStyle: Font.TextStyle {
         switch self {
-        case .title, .current, .currentDense: .largeTitle
+        case .title, .current: .largeTitle
         case .currentDetail, .name: .title2
         case .nameDense: .title3
         case .quantity: .callout
@@ -41,7 +40,7 @@ public enum TypeRole: Sendable {
     var accessibilityTextStyle: Font.TextStyle {
         switch self {
         case .title: .largeTitle
-        case .current, .currentDense, .name, .nameDense: .title2
+        case .current, .name, .nameDense: .title2
         case .currentDetail, .quantity, .quantityDense, .section: .subheadline
         }
     }

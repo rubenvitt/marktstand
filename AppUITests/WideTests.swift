@@ -22,7 +22,7 @@ final class WideTests: XCTestCase {
         }
     }
 
-    private var field: XCUIElement { app.textFields["Was fehlt?"] }
+    private var field: XCUIElement { app.textFields["Was brauchen wir?"] }
 
     private func item(_ name: String, in identifier: String = "item") -> XCUIElement {
         app.buttons.matching(identifier: identifier).matching(NSPredicate(format: "label == %@", name)).firstMatch
@@ -147,7 +147,7 @@ final class WideTests: XCTestCase {
         XCTAssertTrue(item("Zahnpasta").waitForNonExistence(timeout: 5), "⇧⌘K löscht nicht")
 
         app.typeKey("e", modifierFlags: [.command, .shift])
-        XCTAssertTrue(app.buttons["current"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Einkauf beenden"].waitForExistence(timeout: 5))
         app.typeKey("e", modifierFlags: [.command, .shift])
         XCTAssertTrue(field.waitForExistence(timeout: 5))
     }
@@ -179,23 +179,21 @@ final class WideTests: XCTestCase {
     func testShoppingInBothOrientations() {
         launch("dicht")
         app.buttons["Einkaufen"].tap()
-        let current = app.buttons["current"]
-        XCTAssertTrue(current.waitForExistence(timeout: 5))
+        let milk = item("Milch", in: "shopping-item")
+        XCTAssertTrue(milk.waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["0 von 25"].exists)
         sleep(1)
-        let place = current.frame
+        let place = milk.frame
+        XCTAssertEqual(place.size.height, item("Eier", in: "shopping-item").frame.height, accuracy: 1)
         item("Butter", in: "shopping-item").tap()
-        wait("label == %@", "Milch", for: current)
-        current.tap()
-        wait("label == %@", "Eier", for: current)
+        XCTAssertTrue(app.staticTexts["1 von 25"].waitForExistence(timeout: 5))
         sleep(1)
-        XCTAssertEqual(current.frame.minY, place.minY, accuracy: 3, "Der große Haken wandert")
-        XCTAssertEqual(current.frame.maxY, place.maxY, accuracy: 3, "Der große Haken wandert")
+        XCTAssertEqual(milk.frame.minY, place.minY, accuracy: 3, "Artikel wandern beim Abhaken")
+        milk.tap()
 
         XCUIDevice.shared.orientation = .portrait
         XCTAssertTrue(app.staticTexts["2 von 25"].waitForExistence(timeout: 5))
-        wait("label == %@", "Eier", for: current)
-        current.tap()
+        item("Eier", in: "shopping-item").tap()
         XCTAssertTrue(app.staticTexts["3 von 25"].waitForExistence(timeout: 5))
         app.buttons["Einkauf beenden"].firstMatch.tap()
         XCTAssertTrue(field.waitForExistence(timeout: 5))

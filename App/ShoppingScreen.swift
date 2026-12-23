@@ -3,7 +3,7 @@ import MarktstandDesign
 import MarktstandStore
 import SwiftUI
 
-/// Einkaufsmodus: Jeder Artikel ist direkt abhakbar, der nächste steht groß.
+/// Einkaufsmodus: Jeder Artikel ist gleich groß und direkt abhakbar.
 struct ShoppingScreen: View {
     let model: AppModel
     let list: ShoppingList
@@ -15,10 +15,9 @@ struct ShoppingScreen: View {
     let close: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// Folgt `inCart` 0,8 s nach dem letzten Tipp. Nur danach richten sich Größen und Streifen.
+    /// Folgt `inCart` 0,8 s nach dem letzten Tipp. Nur danach klappen fertige Abteilungen zu.
     @State private var settled: Set<String> = []
-    @State private var settledDepartment: Department?
-    @State private var lastTap: (id: String, department: Department, isCurrent: Bool)?
+    @State private var lastTap: (id: String, department: Department)?
     @State private var expanded: Set<Department> = []
     @State private var finished = 0
     @State private var frames = RowFrames()
@@ -53,21 +52,16 @@ struct ShoppingScreen: View {
         let sections = sections(of: items, library: library)
         let entries = sections.flatMap(\.entries)
         let inCart = Self.inCart(sections)
-        let current = currentItem(
-            in: sections.map { ($0.department, $0.entries.map(\.id).filter { !settled.contains($0) }) }, after: settledDepartment)
         Group {
             if isWide {
-                WideShopping(
-                    sections: sections, prices: model.visiblePrices, current: current,
-                    toggle: { toggle($0, in: $1, isCurrent: $2) }, close: close)
-                    .task(id: inCart) {
-                        guard inCart != settled else { return }
-                        try? await Task.sleep(for: Motion.settleDelay)
-                        guard !Task.isCancelled else { return }
-                        settle(inCart)
+                WideShopping(sections: sections, prices: model.visiblePrices, toggle: toggle, close: close)
+                    // Wird das Fenster schmal, sind fertige Abteilungen schon zugeklappt.
+                    .onChange(of: inCart) {
+                        settled = inCart
+                        lastTap = nil
                     }
             } else {
-                bands(sections, entries, inCart: inCart, current: current)
+                bands(sections, entries, inCart: inCart)
             }
         }
         .sensoryFeedback(Haptics.departmentDone, trigger: finished)
@@ -75,7 +69,7 @@ struct ShoppingScreen: View {
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
     }
 
-    private func bands(_ sections: [ListSection], _ entries: [ListEntry], inCart: Set<String>, current: String?) -> some View {
+    private func bands(_ sections: [ListSection], _ entries: [ListEntry], inCart: Set<String>) -> some View {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(spacing: 0) {
@@ -91,7 +85,7 @@ struct ShoppingScreen: View {
                         }
                     }
                     ForEach(Array(sections.enumerated()), id: \.element.id) { index, section in
-                        band(section, index: index, isLast: index == sections.count - 1, current: current)
+                        band(section, index: index, isLast: index == sections.count - 1)
                     }
                 }
                 // Meldet sich erst, wenn die neue Anordnung steht. Vorher rechnet `scrollTo` noch mit der alten.
@@ -112,7 +106,7 @@ struct ShoppingScreen: View {
         }
     }
 
-    @ViewBuilder private func band(_ section: ListSection, index: Int, isLast: Bool, current: String?) -> some View {
+    @ViewBuilder private func band(_ section: ListSection, index: Int, isLast: Bool) -> some View {
         let edge = BandEdge.at(index + 1)
         let isDone = section.entries.allSatisfy { settled.contains($0.id) }
         if isDone {
@@ -126,15 +120,8 @@ struct ShoppingScreen: View {
         }
         if !isDone || expanded.contains(section.department) {
             DepartmentBand(section.department, edge: edge, title: isDone ? nil : section.department.title, isLast: isLast) {
-                if let entry = section.entries.first(where: { $0.id == current }) {
-                    tracked(currentID(entry.id)) {
-                        CurrentItem(entry.content(entry.isOpen ? .open : .inCart, prices: model.visiblePrices), isDense: trip.isDense) { toggle(entry, in: section, isCurrent: true) }
-                            .accessibilityIdentifier("current")
-                    }
-                    .transition(Motion.itemGrowth(reduceMotion: reduceMotion))
-                }
                 ItemGrid {
-                    ForEach(section.entries.filter { $0.id != current }) { entry in
+                    ForEach(section.entries) { entry in
                         let content = entry.content(entry.isOpen ? .open : .inCart, prices: model.visiblePrices)
                         tracked(entry.id) {
                             if trip.isDense {
@@ -150,17 +137,14 @@ struct ShoppingScreen: View {
         }
     }
 
-    /// Eigene Kennung: Während der Bewegung gibt es denselben Artikel noch als kleine Kachel, `scrollTo` und `frames` träfen sonst mal die eine, mal die andere.
-    private func currentID(_ id: String) -> String { "current-\(id)" }
-
     private func tracked(_ id: String, @ViewBuilder content: () -> some View) -> some View {
         content()
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("shopping")) } action: { frames.rows[id] = $0 }
             .id(id)
     }
 
-    private func toggle(_ entry: ListEntry, in section: ListSection, isCurrent: Bool = false) {
-        lastTap = (entry.id, section.department, isCurrent)
+    private func toggle(_ entry: ListEntry, in section: ListSection) {
+        lastTap = (entry.id, section.department)
         model.perform {
             if entry.isOpen {
                 try model.store.check(entry.items)
@@ -171,35 +155,20 @@ struct ShoppingScreen: View {
         }
     }
 
-    @discardableResult
-    private func settle(_ inCart: Set<String>) -> (id: String, department: Department, isCurrent: Bool)? {
-        let tap = lastTap
-        withAnimation(Motion.layout(reduceMotion: reduceMotion)) {
-            settled = inCart
-            settledDepartment = tap?.department ?? settledDepartment
-        }
-        lastTap = nil
-        return tap
-    }
-
-    /// Lässt die nächste Ware wachsen und klappt Fertiges zu. Die angetippte Reihe bleibt dabei, wo sie ist.
+    /// Klappt Fertiges zu. Die angetippte Reihe bleibt dabei, wo sie ist.
     private func settle(_ inCart: Set<String>, _ sections: [ListSection], _ proxy: ScrollViewProxy) {
-        let tap = settle(inCart)
-        guard let tap, let frame = frames.rows[tap.isCurrent ? currentID(tap.id) : tap.id], let section = sections.first(where: { $0.department == tap.department })
+        let tap = lastTap
+        withAnimation(Motion.layout(reduceMotion: reduceMotion)) { settled = inCart }
+        lastTap = nil
+        guard let tap, let frame = frames.rows[tap.id], let section = sections.first(where: { $0.department == tap.department })
         else { return }
-        // Was nach dem Umbau an der Stelle des Fingers stehen soll: die Reihe selbst, der Streifen einer fertigen
-        // Abteilung oder nach dem Haken am großen Artikel der nächste große.
+        // Was nach dem Umbau an der Stelle des Fingers stehen soll: die Reihe selbst oder der Streifen einer fertigen Abteilung.
         let target: (id: AnyHashable, height: CGFloat)
         if section.isDone {
             guard !expanded.contains(tap.department) else { return }
             target = (tap.department, FinishedDepartmentStrip.minHeight)
-        } else if tap.isCurrent, let next = section.entries.first(where: { !inCart.contains($0.id) }) {
-            target = (currentID(next.id), frame.height)
         } else {
-            // Zurückgenommen kann die angetippte Reihe selbst die große sein.
-            let current = currentItem(
-                in: sections.map { ($0.department, $0.entries.map(\.id).filter { !inCart.contains($0) }) }, after: tap.department)
-            target = (tap.id == current ? currentID(tap.id) : tap.id, frame.height)
+            target = (tap.id, frame.height)
         }
         guard frames.viewport > target.height else { return }
         let anchor = UnitPoint(x: 0, y: min(max(frame.minY / (frames.viewport - target.height), 0), 1))

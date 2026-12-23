@@ -132,7 +132,7 @@ struct WatchListView: View {
                 if !Task.isCancelled { self.undo = nil }
             }
         } else if list.isWritable {
-            TextFieldLink(prompt: Text("Was fehlt?")) {
+            TextFieldLink(prompt: Text("Was brauchen wir?")) {
                 Label("Hinzufügen", systemImage: "plus")
             } onSubmit: { add($0) }
         }

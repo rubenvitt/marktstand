@@ -180,7 +180,7 @@ Bei Abmeldung empfiehlt der Header, lokale Kontodaten zu löschen [B]. Ausblende
 - Speicher der Extension im Simulator (iOS 27.0, mittleres und großes Widget, 26 Artikel, auch getönt): 17 bis 18 MB, Spitze 21 MB [getestet]. Auf einem Gerät noch nicht gemessen.
 - Offen: Die Listenwahl des Widgets kommt in der Simulator-Laufzeit 27.0 (24A5355p) als `nil` an, das Widget zeigt dann die zuletzt geöffnete Liste. Log: „ListEntity is not a registered AppEntity identifier“. Ein [Forenbeitrag](https://developer.apple.com/forums/thread/834793) meldet dasselbe für Xcode 27 Beta 1 [H], die Ursache ist hier nicht bewiesen. Auf einem Gerät prüfen.
 - App-Kurzbefehle laufen nur mit Team-Signatur, `linkd` weist sonst die App ab. Die einzelnen Aktionen laufen in der Kurzbefehle-App auch ad hoc signiert im Simulator [getestet].
-- Ein Satz wie „Milch und Eier auf die Einkaufsliste“ geht nicht in einem Zug: App-Kurzbefehle nehmen im Satz nur Entitäten und Aufzählungen an, keinen freien Text [B]. Siri fragt deshalb „Was fehlt?“.
+- Ein Satz wie „Milch und Eier auf die Einkaufsliste“ geht nicht in einem Zug: App-Kurzbefehle nehmen im Satz nur Entitäten und Aufzählungen an, keinen freien Text [B]. Siri fragt deshalb „Was brauchen wir?“.
 - Änderungen anderer aktualisieren das Widget nur im Budget von typisch 40 bis 70 Aktualisierungen am Tag [B].
 
 **Apple Watch**

@@ -27,7 +27,6 @@ Text auf Fläche mindestens 7,5:1. Bedienung: hell `#1A2230` auf Weiß 80 %, dun
 | Rolle | groß | dicht | skaliert mit | AX5 |
 |---|---|---|---|---|
 | Listentitel, Fortschritt | 40 | 40 | largeTitle | 60 |
-| Aktueller Artikel | 60, lange Namen bis 52 | 52 | largeTitle | 56 |
 | Artikelname | 26 | 20 | title2 / title3 | 56 |
 | Menge, Preis | 16 | 15 | callout / subheadline | 49 |
 | Abteilung | 15 | 15 | subheadline | 49 |
@@ -35,20 +34,20 @@ Text auf Fläche mindestens 7,5:1. Bedienung: hell `#1A2230` auf Weiß 80 %, dun
 Ab AX1 gelten die Systemgrößen direkt, alles schmal, eine Ware je Reihe: Name über volle Breite, Umbruch mit Silbentrennung statt Abschneiden, darunter Bild (104 pt, fest) neben Menge und Preis. Gedeckelt ist nur die Leiste (44 pt, Large Content Viewer); „Zuletzt gekauft“ öffnet sich hinter „＋“.
 
 ## Maße und Schnitt
-Rand 20, Spalten bei x = 20 und 214. Dicht: Reihe 58 (Einkaufen 64), Bild 60 auf gemeinsamer Standlinie, Text 60 rechts vom Spaltenanfang. Leiste 54 hoch, 30 über dem Rand. Ziele im Einkaufsmodus ≥ 60, Haken 88.
+Rand 20, Spalten bei x = 20 und 214. Dicht: Reihe 58 (Einkaufen 64), Bild 60 auf gemeinsamer Standlinie, Text 60 rechts vom Spaltenanfang. Leiste 54 hoch, 30 über dem Rand. Ziele im Einkaufsmodus ≥ 60.
 Flächenschnitt: 16 pt Gefälle auf volle Breite (2,3°), Richtung wechselt je Abteilung, Fläche läuft 30 pt unter die nächste. Zwei Einzelwaren teilen sich bei „Zuletzt gekauft“ eine Reihe mit steilem Schnitt. Keine Rahmen oder Schatten. Langer Name in dicht: bis 85 % verkleinern, sonst ganze Reihe. Preis dort nur je Abteilung und gesamt. Die Gesamtsumme steht auch ab AX1 im Kopf, die der Abteilung nicht.
 
 ## Groß oder dicht
 Groß bei höchstens 8 offenen Artikeln, dicht ab 9; zurück zu groß erst ab 6. Entschieden wird nur beim Öffnen der Liste, nie durch Hinzufügen, Abhaken oder iCloud. Einzige Ausnahme: War die Liste beim Öffnen leer, fällt die Stufe einmal beim ersten Schließen der Eingabe. Neues kommt ans Ende seiner Abteilung. In groß behält Einzelware bis zum nächsten Öffnen ihre volle Reihe, Neues steht darunter; in dicht steht Einzelware immer links. Der Einkaufsmodus behält die Stufe vom Start.
 
 ## Zustände
-Zweite Zeile beginnt mit dem Zeichen: gefülltes Plus = antippen legt drauf, offener Ring = noch holen, Haken = drauf oder im Korb. Ware samt Text ist das Ziel, ein zweiter Tipp nimmt zurück. Loch: Umriss in Textfarbe, 30 % (dunkel 34 %), immer mit Haken und Wort. Löcher bleiben stehen. Einkaufen: Groß ist die nächste offene Ware der Abteilung, in der zuletzt abgehakt wurde, sonst die nächste in Ladenreihenfolge. Fertige Abteilungen klappen zu einem 60-pt-Streifen. Wachsen und Zuklappen warten 0,8 s nach dem letzten Tipp; dabei hält der Scrollanker die angetippte Reihe an ihrer Stelle.
+Zweite Zeile beginnt mit dem Zeichen: gefülltes Plus = antippen legt drauf, offener Ring = noch holen, Haken = drauf oder im Korb. Ware samt Text ist das Ziel, ein zweiter Tipp nimmt zurück. Loch: Umriss in Textfarbe, 30 % (dunkel 34 %), immer mit Haken und Wort. Löcher bleiben stehen. Einkaufen: Alle Artikel sind gleich groß, keiner wird hervorgehoben (Ausnahme: die Uhr zeigt den nächsten groß). Fertige Abteilungen klappen zu einem 60-pt-Streifen. Das Zuklappen wartet 0,8 s nach dem letzten Tipp; dabei hält der Scrollanker die angetippte Reihe an ihrer Stelle.
 
 ## Bildregeln
 viewBox 96, Ware 2 bis 94, kein Strich, höchstens 12 Formen und 6 Farben aus der Palette. Jede große Form bekommt einen geraden Schnitt von rechts oben nach links unten (45 bis 60°), darunter der D-Ton (white→shade, crumb→egg, yelD→crust, plum→blueD); gebogene schmale Formen einen Streifen an der Unterseite. Packungen zeigen ihren Inhalt als Zeichen, nie als Text. Hell darf der Umriss nicht überwiegend aus einer Rolle bestehen, die der Fläche zu nahe ist (Brot & Backwaren: yel, yelD, egg; Fleisch & Fisch: eggD; Kühlregal: shade; Tiefkühl: white, shade; Drogerie: egg; Sonstiges: shade); dann den D-Ton oder eine andere Rolle nehmen. Auf 40 pt in Farbe und Grau prüfen. Platzhalter: Papiertüte.
 
 ## Bewegung
-Abhaken: Ware fällt 24 pt und verblasst (0,25 s), Loch bleibt, dann wächst die nächste Ware (Feder 0,35 s). Hinzufügen: Ware springt aus dem Bild in die Liste, das Loch bleibt. Eingaben laufen weiter. Reduzierte Bewegung: nur Überblenden.
+Abhaken: Ware fällt 24 pt und verblasst (0,25 s), Loch bleibt. Zuklappen: Feder 0,35 s. Hinzufügen: Ware springt aus dem Bild in die Liste, das Loch bleibt. Eingaben laufen weiter. Reduzierte Bewegung: nur Überblenden.
 
 ## Mac
 - Bänder über die ganze Breite, Glas nur für Werkzeugleiste, Eingabe und Seitenleiste. Name der Abteilung links als Spalte, unter 620 pt Breite darüber. Kacheln in gleich breiten Spalten (groß ab 172 pt, dicht ab 216 pt).
@@ -66,7 +65,7 @@ Abhaken: Ware fällt 24 pt und verblasst (0,25 s), Loch bleibt, dann wächst die
 - **Glas** nur für Seitenleiste, Symbolleiste und Eingabeleiste (höchstens 640 pt, mittig). Vorschläge und „Zuletzt gekauft“ öffnen sich als Tafel darüber, der Stand bleibt sichtbar. Beim Tippen tritt zurück, was nicht passt (35 %).
 - **Inspector statt Blatt:** speichert jede Änderung nach 0,4 s, einen neuen Namen erst beim Schließen. Er blendet die Seitenleiste aus.
 - **Auswahl** ist Fläche (16 %) und Rahmen 2 pt in Textfarbe. Unter dem Zeiger 8 % und eine runde Taste zum Abhaken.
-- **Einkaufen:** Der nächste Artikel steht fest mit Haken von 120 pt, quer links, hoch oben. Daneben der Stand, der bei langen Listen mitscrollt, der nächste ist umrandet. Spalten sind hier mindestens 235 statt 205 pt breit, weil vor der Menge der Kreis steht. Nichts klappt zu oder wandert, fertige Stände tragen einen Haken.
+- **Einkaufen:** Der ganze Stand in voller Breite, alle Artikel gleich groß. Lange Listen scrollen unter dem festen Kopf. Spalten sind hier mindestens 235 statt 205 pt breit, weil vor der Menge der Kreis steht. Nichts klappt zu oder wandert, fertige Stände tragen einen Haken.
 - **Schmal:** Unter der regulären Breite gilt die iPhone-Ansicht samt Blättern. Eingabe und Auswahl bleiben dabei erhalten.
 - **Ab AX1:** eine Abteilung je Reihe, eine oder zwei Spalten ab 460 pt.
 - **Tastatur:** ⌘N neuer Artikel, ⌘F suchen, ⇧⌘E einkaufen, ⌘Y zuletzt gekauft, ⌥⌘↓ und ⌥⌘↑ wählen, ⌘K abhaken und weiter, ⇧⌘K von der Liste, ⌘Z zurück, ⌘1 bis ⌘9 Liste, ⇧⌘N neue Liste, ⌥⌘N neues Fenster, ⌘. schließt.

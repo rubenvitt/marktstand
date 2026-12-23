@@ -60,7 +60,7 @@ final class EntryModel {
     }
 }
 
-/// Eingabefeld „Was fehlt?“ mit Vorschlägen. Dasselbe im Fenster, in der Menüleiste und im Schnellfenster.
+/// Eingabefeld „Was brauchen wir?“ mit Vorschlägen. Dasselbe im Fenster, in der Menüleiste und im Schnellfenster.
 struct EntryField: View {
     let window: ListWindow
     let focus: FocusState<ListWindow.Focus?>.Binding
@@ -72,7 +72,7 @@ struct EntryField: View {
         HStack(spacing: 10) {
             Image(systemName: "plus").font(.system(size: 16, weight: .semibold)).accessibilityHidden(true)
             // Senkrecht, sonst machte das Feld aus einer eingefügten Liste eine einzige Zeile.
-            TextField("Was fehlt?", text: $entry.text, prompt: Text("Was fehlt? „2 l Milch, Eier, Brot“"), axis: .vertical)
+            TextField("Was brauchen wir?", text: $entry.text, prompt: Text("Was brauchen wir? „2 l Milch, Eier, Brot“"), axis: .vertical)
                 .textFieldStyle(.plain)
                 .font(.system(size: 17, weight: entry.text.isEmpty ? .regular : .medium))
                 .lineLimit(1...5)

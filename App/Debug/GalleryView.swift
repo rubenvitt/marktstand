@@ -247,7 +247,6 @@ private struct GalleryScreen: View {
     @ViewBuilder private func shopping(_ samples: [Sample], isDense: Bool) -> some View {
         let groups = Sample.groups(samples)
         let isDone = { (group: [Sample]) in group.allSatisfy { settled.contains($0.item.id) } }
-        let current = samples.first { !settled.contains($0.item.id) }?.item.id
         DepartmentBand(.produce, edge: .flat) {
             ScreenHeader(
                 "\(marked.count) von \(samples.count)",
@@ -274,15 +273,8 @@ private struct GalleryScreen: View {
                     group.department, edge: edge,
                     title: isDone(group.samples) ? nil : group.department.title, isLast: isLast
                 ) {
-                    if let sample = group.samples.first(where: { $0.item.id == current }) {
-                        CurrentItem(content(sample, unmarked: .open, marked: .inCart), isDense: isDense) {
-                            toggle(sample.item.id)
-                        }
-                        .id(sample.item.id)
-                        .transition(Motion.itemGrowth(reduceMotion: reduceMotion))
-                    }
                     ItemGrid {
-                        ForEach(group.samples.filter { $0.item.id != current }, id: \.item.id) { sample in
+                        ForEach(group.samples, id: \.item.id) { sample in
                             let item = content(sample, unmarked: .open, marked: .inCart)
                             if isDense {
                                 DenseItem(item) { toggle(sample.item.id) }
@@ -334,15 +326,11 @@ private struct GalleryScreen: View {
                 DenseItem(phrase) {}
             }
         }
-        DepartmentBand(.sweets, edge: .falling, title: "Groß") {
+        DepartmentBand(.sweets, edge: .falling, title: "Groß", isLast: true) {
             ItemGrid {
                 LargeItem(long) { toggle("lang") }
                 LargeItem(phrase, spansRow: true) {}
             }
-        }
-        DepartmentBand(.frozen, edge: .rising, title: "Aktuell", isLast: true) {
-            CurrentItem(long, isDense: false) { toggle("lang") }
-            CurrentItem(phrase, isDense: true) {}
         }
     }
 

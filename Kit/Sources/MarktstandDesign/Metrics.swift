@@ -14,7 +14,6 @@ public enum Metrics {
     public static let barBottomMargin: CGFloat = 30
     /// Kleinstes Ziel im Einkaufsmodus.
     public static let shoppingTarget: CGFloat = 60
-    static let currentCheck: CGFloat = 88
 
     /// 214 bei 402 pt Breite.
     static func secondColumn(in width: CGFloat) -> CGFloat { width / 2 + 13 }

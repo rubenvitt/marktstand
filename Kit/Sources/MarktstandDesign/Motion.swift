@@ -5,7 +5,7 @@ public enum Motion {
     /// Ware fällt aus der Reihe oder springt in die Liste.
     static let leave = Animation.easeIn(duration: 0.25)
     static let fade = Animation.easeInOut(duration: 0.25)
-    /// So lange nach dem letzten Tipp warten Wachsen und Zuklappen.
+    /// So lange nach dem letzten Tipp wartet das Zuklappen.
     public static let settleDelay = Duration.milliseconds(800)
 
     /// Für `withAnimation` und `animation(_:value:)`, wenn sich Plätze oder Größen ändern.

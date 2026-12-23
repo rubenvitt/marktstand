@@ -17,7 +17,7 @@ final class AcceptanceTests: XCTestCase {
         app.launch()
     }
 
-    private var field: XCUIElement { app.textFields["Was fehlt?"] }
+    private var field: XCUIElement { app.textFields["Was brauchen wir?"] }
 
     private func items(_ identifier: String) -> XCUIElementQuery { app.buttons.matching(identifier: identifier) }
 
@@ -77,10 +77,8 @@ final class AcceptanceTests: XCTestCase {
 
         app.buttons["Einkaufen"].tap()
         XCTAssertTrue(app.staticTexts["0 von 10"].waitForExistence(timeout: 5))
-        for name in ["Milch", "Eier"] { item(name, in: "shopping-item").tap() }
-        // Der große Artikel wechselt erst 0,8 s nach dem letzten Tipp.
-        sleep(2)
-        items("current").firstMatch.tap()
+        XCTAssertEqual(item("Milch", in: "shopping-item").frame.height, item("Eier", in: "shopping-item").frame.height, accuracy: 1)
+        for name in ["Milch", "Eier", "Butter"] { item(name, in: "shopping-item").tap() }
         XCTAssertTrue(app.staticTexts["3 von 10"].waitForExistence(timeout: 5))
 
         // Mitten im Einkauf beenden: Der Korb bleibt voll.
@@ -340,28 +338,6 @@ final class AcceptanceTests: XCTestCase {
         attachScreenshot("zugeklappt")
     }
 
-    /// Der große Haken wandert nicht: So hakt man eine Abteilung mit dem Daumen an einer Stelle ab.
-    func testLargeCheckKeepsItsPlace() {
-        launch(reset: true, sample: "dicht")
-        XCTAssertTrue(app.buttons["Einkaufen"].waitForExistence(timeout: 10))
-        app.buttons["Einkaufen"].tap()
-        XCTAssertTrue(app.staticTexts["0 von 25"].waitForExistence(timeout: 5))
-        app.swipeUp(velocity: .slow)
-        item("Butter", in: "shopping-item").tap()
-        sleep(2)
-        let current = items("current").firstMatch
-        var (label, place) = (current.label, current.frame.minY)
-        for _ in 0..<2 {
-            current.tap()
-            sleep(2)
-            XCTAssertNotEqual(current.label, label)
-            XCTAssertTrue(current.isHittable)
-            XCTAssertEqual(current.frame.minY, place, accuracy: 3)
-            (label, place) = (current.label, current.frame.minY)
-        }
-    }
-
-    /// Tippen und Suche, gemessen über die Signposts der App. Aussagekräftig nur auf einem Gerät.
     func testTypingPerformance() {
         launch(reset: true, sample: "dicht")
         XCTAssertTrue(field.waitForExistence(timeout: 10))

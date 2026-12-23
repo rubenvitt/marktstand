@@ -10,7 +10,7 @@ final class WideScreenshots: XCTestCase {
         XCUIDevice.shared.orientation = landscape ? .landscapeLeft : .portrait
         app.launchArguments = ["-testStore", "shots", "-resetStore", "YES", "-AppleLanguages", "(de)", "-AppleLocale", "de_DE"] + arguments
         app.launch()
-        XCTAssertTrue(app.textFields["Was fehlt?"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.textFields["Was brauchen wir?"].waitForExistence(timeout: 15))
         action()
         sleep(2)
         let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
@@ -36,8 +36,8 @@ final class WideScreenshots: XCTestCase {
         shoot("inspector", ["-sample", "dicht", "-samplePrices", "YES"]) { tap("Milch") }
         shoot("seitenleiste", ["-sample", "listen"]) { showSidebar() }
         shoot("eingabe", ["-sample", "dicht"]) {
-            app.textFields["Was fehlt?"].tap()
-            app.textFields["Was fehlt?"].typeText("eie")
+            app.textFields["Was brauchen wir?"].tap()
+            app.textFields["Was brauchen wir?"].typeText("eie")
         }
         shoot("zuletzt-gekauft", ["-sample", "gross"]) { app.buttons["Zuletzt gekauft"].tap() }
         for landscape in isDark ? [true] : [true, false] {
@@ -55,8 +55,8 @@ final class WideScreenshots: XCTestCase {
         shoot("schrift-liste", large)
         shoot("schrift-hoch", large, landscape: false)
         shoot("schrift-eingabe", large) {
-            app.textFields["Was fehlt?"].tap()
-            app.textFields["Was fehlt?"].typeText("eie")
+            app.textFields["Was brauchen wir?"].tap()
+            app.textFields["Was brauchen wir?"].typeText("eie")
         }
         shoot("schrift-inspector", large) { tap("Tomaten") }
         shoot("schrift-einkaufen", large) { app.buttons["Einkaufen"].tap() }
@@ -81,7 +81,7 @@ final class WideScreenshots: XCTestCase {
         XCUIDevice.shared.orientation = .landscapeLeft
         app.launchArguments = ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE"]
         app.launch()
-        let field = app.textFields["Was fehlt?"]
+        let field = app.textFields["Was brauchen wir?"]
         XCTAssertTrue(field.waitForExistence(timeout: 20))
         field.tap()
         for name in ["Tomaten", "Milch", "Brot", "Salami", "Zahnpasta"] { field.typeText(name + "\n"); sleep(1) }

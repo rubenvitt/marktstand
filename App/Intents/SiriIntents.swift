@@ -27,7 +27,7 @@ struct AddArticlesIntent: AppIntent {
 
     @Parameter(
         title: "Artikel", description: "Ein Artikel oder mehrere, mit Komma oder „und“ getrennt, gern mit Menge: 2 l Milch, 10 Eier",
-        requestValueDialog: "Was fehlt?")
+        requestValueDialog: "Was brauchen wir?")
     var text: String
 
     @Parameter(title: "Liste", description: "Ohne Angabe die zuletzt geöffnete Liste")
@@ -41,7 +41,7 @@ struct AddArticlesIntent: AppIntent {
         let model = try AppDelegate.model.get()
         // Beim Start durch Siri ist der Katalog noch nicht geladen.
         let requests = try (model.library ?? model.store.library()).requests(for: text)
-        guard !requests.isEmpty else { throw $text.needsValueError("Was fehlt?") }
+        guard !requests.isEmpty else { throw $text.needsValueError("Was brauchen wir?") }
         try await IntentHost.write { _ = try $0.add(requests, to: list.id) }
         return .result(dialog: "Auf „\(list.state.name)“ gesetzt: \(requests.map(\.name).formatted(.list(type: .and)))")
     }
