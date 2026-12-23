@@ -6,6 +6,7 @@ import MarktstandCore
 public actor SyncCoordinator {
     let store: ListStore
     let transport: any CloudTransport
+    private let environment: CloudEnvironment
     let now: @Sendable () -> Date
     /// Verstrichene Sekunden, unabhängig von der Uhrzeit des Geräts.
     let uptime: @Sendable () -> TimeInterval
@@ -24,12 +25,13 @@ public actor SyncCoordinator {
     var claimSightings: [RecordID: (tag: String?, since: TimeInterval)] = [:]
 
     public init(
-        store: ListStore, transport: any CloudTransport,
+        store: ListStore, transport: any CloudTransport, environment: CloudEnvironment = .current,
         now: @escaping @Sendable () -> Date = { Date() },
         uptime: @escaping @Sendable () -> TimeInterval = { TimeInterval(clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW)) / 1e9 }
     ) {
         self.store = store
         self.transport = transport
+        self.environment = environment
         self.now = now
         self.uptime = uptime
     }
@@ -40,6 +42,13 @@ public actor SyncCoordinator {
 
     /// Früh beim Start der App aufrufen, auch wenn sie im Hintergrund geweckt wird.
     public func start(automatically: Bool = true) async {
+        do {
+            try store.move(to: environment)
+        } catch {
+            // Ohne Umzug hielte die Engine die Listen für gelöscht. Der nächste Start versucht es erneut.
+            store.addLog("Umzug in die andere iCloud-Umgebung fehlgeschlagen, kein Abgleich")
+            return
+        }
         for scope in CloudScope.allCases { await startEngine(scope) }
         isAutomatic = automatically
         guard automatically else { return }

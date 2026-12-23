@@ -123,6 +123,7 @@ public final class ListStore: Sendable {
         registerPriceMigration(&migrator)
         registerDefaultListMigration(&migrator)
         registerSpellingMigration(&migrator)
+        registerEnvironmentMigration(&migrator)
         return migrator
     }()
 

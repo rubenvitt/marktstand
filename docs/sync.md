@@ -240,7 +240,7 @@ Umgesetzt, Stand 22.12.2026:
 | Frage | Antwort |
 |---|---|
 | TestFlight? | **Nein.** TestFlight nutzt immer die Produktionsumgebung [B, Apple-Archiv] |
-| Umgebung? | **Development auf beiden Geräten.** Nie eine Xcode-Version mit einer TestFlight-Version mischen |
+| Umgebung? | **Development auf beiden Geräten.** Eine Xcode-Version und eine TestFlight-Version sehen einander nicht. Wechselt ein Gerät, lädt `ListStore.move(to:)` seine eigenen Listen in der anderen Umgebung neu hoch |
 | CloudKit-Dashboard? | Für den Durchstich nichts anlegen. Record-Typen entstehen in Development beim ersten Speichern [B]. Nur zum Nachsehen |
 | Produktionsschema? | **Erst vor TestFlight und nur mit deiner Freigabe.** Typen und Felder lassen sich dort nicht mehr löschen [B]. Vorher in Development mindestens einmal teilen, damit der Share-Typ im Schema steht [H] |
 
