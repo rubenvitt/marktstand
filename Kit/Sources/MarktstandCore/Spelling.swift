@@ -4,11 +4,15 @@ import Foundation
 struct Spelling: Sendable {
     let text: String
     let key: [UInt8]
+    /// `nil`, wenn der Name zu kurz ist, um am Klang erkannt zu werden.
+    let sound: String?
     let item: CatalogItem
 
-    init(_ text: String, item: CatalogItem) {
+    /// `heard` ist eine Schreibweise nach Gehör, die `text` meint.
+    init(_ text: String, heard: String? = nil, item: CatalogItem) {
         self.text = text
-        key = searchBytes(text)
+        key = searchBytes(heard ?? text)
+        sound = wholeSound(heard ?? text)
         self.item = item
     }
 
@@ -18,7 +22,15 @@ struct Spelling: Sendable {
     /// `prefers` entscheidet einen Gleichstand.
     static func correction(of typed: String, in spellings: [Spelling], prefers: (CatalogItem) -> Bool) -> Spelling? {
         let query = searchBytes(typed)
+        // Nur ein Umlaut fehlt („Kase“) oder eine Schreibweise nach Gehör.
+        if let same = spellings.first(where: { $0.key == query }) { return same }
         guard (4...40).contains(query.count), !isInVocabulary(typed) else { return nil }
+        let sound = wholeSound(typed)
+        // „Mozarela“ hat zwei Fehler, klingt aber genau gleich.
+        let sameSound = sound == nil ? [] : spellings.filter { $0.sound == sound }
+        if !sameSound.isEmpty, Set(sameSound.map(\.item.id)).count == 1, sameSound[0].key.filter(isDigit) == query.filter(isDigit) {
+            return sameSound[0]
+        }
         let unfinished = spellings.filter { $0.key.starts(with: query) }
         let spellings = unfinished.isEmpty ? spellings : unfinished
         let digits = query.filter(isDigit)
@@ -37,6 +49,45 @@ struct Spelling: Sendable {
         return best.min { ($0.key.count, $0.text) < ($1.key.count, $1.text) }
     }
 }
+
+private func wholeSound(_ name: String) -> String? {
+    let key = articleKey(for: name).replacingOccurrences(of: " ", with: "")
+    return key.count >= 6 ? soundKey(key) : nil
+}
+
+/// Nach Gehör geschrieben und zu weit weg für `typingDistance`. Vertipper darin werden ebenfalls erkannt.
+let heardSpellings: [(name: String, heard: [String])] = [
+    ("Crème fraîche", ["creme fresh", "creme fresch", "creme frech", "creme fraish", "creme fraisch", "creme frais", "creme fraiche", "kreme fresch", "krem fresch", "crem fresh"]),
+    ("Champignons", ["schampinions", "schampinjons", "champinions", "champinjons", "schampignons"]),
+    ("Baguette", ["baget", "bagett", "bagette", "bagete"]),
+    ("Croissants", ["krossants", "kroasongs", "croissongs", "croisants", "krossant", "kroassant"]),
+    ("Gnocchi", ["njoki", "nocki", "nokki", "gnotschi", "gnoki"]),
+    ("Zucchini", ["zutschini", "sukini", "tsukini"]),
+    ("Ciabatta", ["tschabatta", "schiabatta", "chabatta", "tschiabatta"]),
+    ("Chicorée", ["schikore", "chikoree"]),
+    ("Joghurt", ["jogurth", "yoghurt", "yogurt", "jogurd"]),
+    ("Mozzarella", ["motzarella", "mozarela", "mozerella"]),
+    ("Mascarpone", ["maskapone", "marscapone", "mascapone"]),
+    ("Camembert", ["kamenbär", "camenbert", "kamembär", "camembär"]),
+    ("Gorgonzola", ["gorgonsola"]),
+    ("Halloumi", ["halumi", "haloumi", "hallumi"]),
+    ("Hummus", ["humus", "houmous"]),
+    ("Gyros", ["güros", "jiros"]),
+    ("Chorizo", ["schoriso", "tschoriso", "choriso"]),
+    ("Guacamole", ["guakamole", "wakamole", "quacamole"]),
+    ("Couscous", ["kuskus", "cuscus", "kouskous"]),
+    ("Quinoa", ["kinoa", "chinoa", "kinwa"]),
+    ("Smoothie", ["smuthie", "smusi", "smoothi", "smuvie"]),
+    ("Cornflakes", ["kornfleks", "cornflacks", "kornflakes", "cornfleks"]),
+    ("Ketchup", ["ketschup", "ketschap", "catchup"]),
+    ("Mayonnaise", ["majonese", "mayonese", "majonaise"]),
+    ("Hollandaise", ["hollondaise", "holondes", "hollandes"]),
+    ("Balsamico", ["balsamiko"]),
+    ("Prosecco", ["prosseko", "proseko"]),
+    ("Champagner", ["schampagner", "schampanjer"]),
+    ("Shampoo", ["schampo", "schampu", "shampo", "champoo"]),
+    ("Lasagne", ["lasanje", "lasanja", "lasagna"]),
+]
 
 private func isDigit(_ byte: UInt8) -> Bool { (48...57).contains(byte) }
 

@@ -38,6 +38,10 @@ public struct ArticleIndex: Sendable {
                 }
             }
         }
+        for (name, heard) in heardSpellings {
+            guard let item = byKey[articleKey(for: name)] else { continue }
+            spellings += heard.map { Spelling(name, heard: $0, item: item) }
+        }
         itemsByKey = byKey
         self.spellings = spellings
         departmentsByWord = Dictionary(

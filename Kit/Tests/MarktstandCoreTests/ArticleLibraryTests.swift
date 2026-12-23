@@ -1,5 +1,5 @@
 import Foundation
-import MarktstandCore
+@testable import MarktstandCore
 import Testing
 
 private let library = ArticleLibrary(catalog: try! Catalog.bundled().items)
@@ -65,9 +65,18 @@ private let library = ArticleLibrary(catalog: try! Catalog.bundled().items)
 @Test(arguments: [
     ("tomatne", "Tomaten"), ("Mlich", "Milch"), ("Mich", "Milch"), ("Eire", "Eier"), ("Banene", "Bananen"), ("Spagetti", "Spaghetti"),
     ("Brokoli", "Brokkoli"), ("Geümse", "Gemüse"), ("Toiletten Papier", "Toilettenpapier"), ("Tomat", "Tomaten"), ("Tabaso", "Tabasco"),
+    ("Creme Fresh", "Crème fraîche"), ("Creme fraiche", "Crème fraîche"), ("Creme fersh", "Crème fraîche"), ("Mozarela", "Mozzarella"), ("Schampinions", "Champignons"),
 ])
 func typosBecomeTheKnownArticle(typed: String, expected: String) {
     #expect(library.canonicalName(for: typed) == expected)
+}
+
+/// Ein Name ohne Artikel im Katalog fiele sonst still weg.
+@Test func heardSpellingsLeadToTheirArticle() {
+    for (name, heard) in heardSpellings {
+        for typed in heard { #expect(library.artwork(for: library.canonicalName(for: typed)) == library.artwork(for: name), "\(typed)") }
+        #expect(library.artwork(for: name) != nil, "\(name)")
+    }
 }
 
 /// Lieber ein Vertipper zu viel als ein stilles Ersetzen von etwas, das so gemeint war.

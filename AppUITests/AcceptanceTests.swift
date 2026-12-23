@@ -300,6 +300,23 @@ final class AcceptanceTests: XCTestCase {
         waitForCount(7, "item")
     }
 
+    /// Eigene und von Claude gewählte Abteilungen kommen getrennt von den Artikeln an. Eine Änderung nur am Artikel
+    /// (auch der Abgleich bei der Rückkehr) darf nicht mit dem Stand vom Start neu sortieren.
+    func testDepartmentsSurviveAnItemChange() {
+        launch(reset: true, sample: "abteilungen")
+        XCTAssertTrue(app.staticTexts["Garten"].waitForExistence(timeout: 10))
+        sleep(2)
+        item("Milch").press(forDuration: 1)
+        app.buttons["Löschen"].firstMatch.tap()
+        waitForCount(6, "item")
+        sleep(1)
+        XCTAssertTrue(app.staticTexts["Garten"].exists, "Eigene Abteilung verschwunden")
+        XCUIDevice.shared.press(.home)
+        sleep(2)
+        app.activate()
+        XCTAssertTrue(app.staticTexts["Garten"].waitForExistence(timeout: 5))
+    }
+
     /// Die angetippte Reihe bleibt nach dem Zuklappen darüber an ihrer Stelle.
     func testTappedRowKeepsItsPlace() {
         launch(reset: true, sample: "dicht")

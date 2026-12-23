@@ -80,6 +80,14 @@ struct ListScreen: View {
             }
         }
         .task { await observeItems() }
+        // Nicht in `observeItems`: Die Aufgabe behält die `library` vom Start, ohne eigene und erzeugte Abteilungen.
+        .onChange(of: items) { old, _ in
+            refresh()
+            guard old == nil else { return }
+            trip = StoredTrip.active(for: list.id)
+            arrange()
+            startRequestedTrip()
+        }
         .onChange(of: library.version) { refresh() }
         .onChange(of: model.requestedTrip) { startRequestedTrip() }
         .onChange(of: scenePhase) { old, new in
@@ -466,14 +474,7 @@ struct ListScreen: View {
     private func observeItems() async {
         do {
             for try await new in model.store.items(in: list.id) {
-                let isFirst = items == nil
                 items = new
-                refresh()
-                if isFirst {
-                    trip = StoredTrip.active(for: list.id)
-                    arrange()
-                    startRequestedTrip()
-                }
             }
         } catch {
             model.store.addLog("Artikel nicht lesbar", error: error)
