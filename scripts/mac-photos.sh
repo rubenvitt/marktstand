@@ -13,9 +13,14 @@ shoot() {
   "$app" -testStore Foto -resetStore YES -samplePrices YES -AppleLanguages "(de)" -AppleLocale de_DE -ApplePersistenceIgnoreState YES \
     -script "$script; wait 1200; windows; dump; wait 8000; quit" "$@" >"$log" 2>&1 &
   local pid=$!
+  # AeroSpace gäbe dem Fenster sonst eine eigene Größe.
+  if command -v aerospace >/dev/null; then
+    for _ in $(seq 40); do grep -q '^WINDOW' "$log" && break; sleep 0.1; done
+    aerospace layout floating --window-id "$(awk '/^WINDOW/ && !/StatusBar/ { print $2; exit }' "$log")"
+  fi
   for _ in $(seq 60); do grep -q '^DUMP' "$log" && break; sleep 0.5; done
   local id
-  id=$(awk '/^WINDOW/ && !/StatusBar/ { print $2 }' "$log" | sort -n | sed -n "${number}p")
+  id=$(awk '/^WINDOW/ && !/StatusBar/ { print $2 }' "$log" | sort -nu | sed -n "${number}p")
   screencapture -x -o -l "$id" "docs/design/app/mac-$name.png" || { echo "Fehlt: $name"; failed=1; }
   kill "$pid" 2>/dev/null
   wait "$pid" 2>/dev/null

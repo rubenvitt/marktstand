@@ -54,7 +54,7 @@ struct MainWindow: View {
                 ItemInspector(window: window).inspectorColumnWidth(min: 260, ideal: 290, max: 380).toolbar { toolbar }
             }
         }
-        .searchable(text: $window.search, placement: .toolbarPrincipal, prompt: "In dieser Liste")
+        .searchable(text: $window.search, placement: .toolbar, prompt: "In dieser Liste")
         .searchFocused($focus, equals: .search)
         .navigationTitle(window.list?.state.name ?? "Marktstand")
         .toolbar(removing: .title)

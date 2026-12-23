@@ -16,8 +16,12 @@ import SwiftUI
         guard let script = defaults.string(forKey: "script") else { return }
         Task {
             try? await Task.sleep(for: .seconds(2))
+            // Zeit für `mac-photos.sh`, das Fenster aus der Kachelung zu lösen.
+            await perform("windows", "")
+            try? await Task.sleep(for: .milliseconds(700))
             if let size = defaults.string(forKey: "windowSize")?.split(separator: "x").compactMap({ Double($0) }), size.count == 2 {
                 main?.setContentSize(NSSize(width: size[0], height: size[1]))
+                main?.center()
             }
             for step in script.split(separator: ";") {
                 let parts = step.trimmingCharacters(in: .whitespaces).split(separator: " ", maxSplits: 1).map(String.init)

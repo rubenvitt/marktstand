@@ -137,12 +137,13 @@ struct SuggestionList: View {
             }
             if let title = ownTitle {
                 Button {
-                    if window.add(entry.draft.requests) { entry.text = "" }
+                    if window.add(literal.map { [$0] } ?? entry.draft.requests) { entry.text = "" }
                 } label: {
                     HStack {
                         Text(title).font(.system(size: 14, weight: .semibold)).lineLimit(1)
                         Spacer()
-                        KeyCap("↩")
+                        // Die Eingabetaste nimmt das Verbesserte.
+                        if literal == nil { KeyCap("↩") }
                     }
                     .padding(.horizontal, 16)
                     .frame(minHeight: 38)
@@ -154,10 +155,13 @@ struct SuggestionList: View {
         .fixedSize(horizontal: false, vertical: true)
     }
 
+    /// Vertippt: Die Schreibweise wie getippt bleibt wählbar. Mehrere auf einmal werden immer verbessert.
+    private var literal: ArticleRequest? { window.entry.draft.requests.count == 1 ? window.entry.draft.literal : nil }
+
     private var ownTitle: String? {
         let draft = window.entry.draft
         if draft.requests.count > 1 { return "Alle \(draft.requests.count) hinzufügen" }
-        return draft.offersOwn ? draft.requests.last.map { "„\($0.name)“ hinzufügen" } : nil
+        return (literal ?? (draft.offersOwn ? draft.requests.last : nil)).map { "„\($0.name)“ hinzufügen" }
     }
 }
 
