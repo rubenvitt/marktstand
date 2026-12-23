@@ -4,10 +4,13 @@ name: TestFlight
 # App Store Connect API-Key (Rolle Admin: er legt Verteilungszertifikat und Profil selbst an).
 # Der App-Eintrag für dev.rubeen.marktstand muss in App Store Connect existieren.
 #
-# Nur von Hand: Mac-Minuten bei GitHub zählen im privaten Repo zehnfach, ein Lauf dauert 10 bis 25 Minuten.
+# Läuft bei jeder Änderung an der App auf main. Im öffentlichen Repo kosten die Mac-Minuten nichts.
 # Neue CloudKit-Felder vorher in die Produktion übernehmen (docs/sync.md), sonst gleicht der Build sie nicht ab.
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths-ignore: ["docs/**", "**.md", "Mac/**", "scripts/mac-photos.sh"]
 
 concurrency:
   group: testflight
