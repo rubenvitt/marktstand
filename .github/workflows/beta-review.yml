@@ -1,0 +1,51 @@
+name: Beta-Prüfung nachholen
+
+# Apple prüft je Version nur einen Build zur Zeit. Lädt TestFlight einen neuen Build hoch, während
+# ein älterer noch geprüft wird, lehnt Apple die Einreichung ab und der Build bleibt für die
+# öffentliche Gruppe unsichtbar. Dieser Zeitplan reicht den neuesten Build dann nach.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 */3 * * *"
+  pull_request:
+    paths: ["scripts/publish_beta.swift", ".github/workflows/beta-review.yml"]
+
+# Gleiche Gruppe wie der Upload, damit beide nicht gleichzeitig einreichen.
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && github.run_id || 'testflight' }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  # Im Pull Request nur übersetzen: die Secrets gelten nur für main.
+  typecheck:
+    if: github.event_name == 'pull_request'
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - run: swiftc -typecheck scripts/publish_beta.swift
+
+  submit:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    environment: testflight
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: API-Key ablegen
+        env:
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+        run: |
+          key="$RUNNER_TEMP/AuthKey_$APPLE_API_KEY.p8"
+          (umask 077; printf '%s\n' "$APPLE_API_KEY_P8" > "$key")
+          echo "ASC_KEY_PATH=$key" >> "$GITHUB_ENV"
+      - name: Neuesten Build einreichen
+        env:
+          ASC_KEY_ID: ${{ secrets.APPLE_API_KEY }}
+          ASC_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER }}
+        run: swift scripts/publish_beta.swift latest
+      - name: API-Key löschen
+        if: always()
+        run: rm -f "$ASC_KEY_PATH"
