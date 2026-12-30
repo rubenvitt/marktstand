@@ -1,30 +1,14 @@
 {
   "fill" : {
-    "solid" : "srgb:0.48627,0.81176,0.73725,1.00000"
+    "solid" : "srgb:0.12549,0.15294,0.20784,1.00000"
   },
   "groups" : [
     {
       "layers" : [
         {
-          "image-name" : "tuete.svg",
-          "name" : "tuete",
+          "image-name" : "liste.svg",
+          "name" : "liste",
           "glass" : false
-        }
-      ],
-      "shadow" : {
-        "kind" : "neutral",
-        "opacity" : 0.4
-      },
-      "translucency" : {
-        "enabled" : false,
-        "value" : 0.5
-      }
-    },
-    {
-      "layers" : [
-        {
-          "image-name" : "ware.svg",
-          "name" : "ware"
         }
       ],
       "shadow" : {
