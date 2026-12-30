@@ -17,7 +17,7 @@ struct MarktstandMacApp: App {
 
         Settings { withModel { model, _ in SettingsWindow(model: model) } }
 
-        MenuBarExtra("Marktstand", systemImage: "basket", isInserted: $showsMenuBarExtra) {
+        MenuBarExtra("Einkaufsliste", systemImage: "basket", isInserted: $showsMenuBarExtra) {
             withModel { QuickAdd(model: $0, lists: $1, showsList: true).marketLook($0, asks: false) }
         }
         .menuBarExtraStyle(.window)

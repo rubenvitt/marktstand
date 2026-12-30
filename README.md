@@ -1,5 +1,7 @@
 # Marktstand
 
+Auf dem Gerät heißt die App „Einkaufsliste“; Marktstand bleibt der Name von Repo, Targets und Bundle-ID.
+
 Native Einkaufsliste für iPhone, Apple Watch und Mac: sofort, offline, ohne Werbung, geteilt über iCloud. Kein eigener Server.
 
 Braucht iOS 26, für die Uhr watchOS 26, für den Mac macOS 26, und Xcode 27. Projektdatei erzeugen: `brew install xcodegen`, dann `make project`.
