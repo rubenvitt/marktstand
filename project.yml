@@ -62,7 +62,7 @@ targets:
     info:
       path: App/Info.plist
       properties:
-        CFBundleDisplayName: Marktstand
+        CFBundleDisplayName: Einkaufsliste
         CFBundleDevelopmentRegion: de
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
@@ -71,9 +71,9 @@ targets:
         # CKSyncEngine braucht stille Pushes
         UIBackgroundModes: [remote-notification]
         ITSAppUsesNonExemptEncryption: false
-        # Damit Siri „Was steht auf der Einkaufsliste?“ ohne den Namen der App versteht
+        # Der frühere Name, damit Siri auch „… in Marktstand“ noch versteht
         INAlternativeAppNames:
-          - INAlternativeAppName: Einkaufsliste
+          - INAlternativeAppName: Marktstand
         UILaunchScreen: {}
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
@@ -88,7 +88,7 @@ targets:
         # Artikel ziehen, siehe App/Wide/MarketDrop.swift
         UTExportedTypeDeclarations:
           - UTTypeIdentifier: dev.rubeen.marktstand.entry
-            UTTypeDescription: Artikel aus Marktstand
+            UTTypeDescription: Artikel aus der Einkaufsliste
             UTTypeConformsTo: [public.data]
     entitlements:
       path: App/Marktstand.entitlements
@@ -126,7 +126,7 @@ targets:
     info:
       path: Widgets/Info.plist
       properties:
-        CFBundleDisplayName: Marktstand
+        CFBundleDisplayName: Einkaufsliste
         CFBundleDevelopmentRegion: de
         # Müssen zur App passen, sonst lehnt App Store Connect den Upload ab
         CFBundleShortVersionString: $(MARKETING_VERSION)
@@ -192,7 +192,7 @@ targets:
     info:
       path: Watch/Info.plist
       properties:
-        CFBundleDisplayName: Marktstand
+        CFBundleDisplayName: Einkaufsliste
         CFBundleDevelopmentRegion: de
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
@@ -229,7 +229,7 @@ targets:
     info:
       path: WatchWidget/Info.plist
       properties:
-        CFBundleDisplayName: Marktstand
+        CFBundleDisplayName: Einkaufsliste
         CFBundleDevelopmentRegion: de
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
@@ -294,7 +294,9 @@ targets:
     info:
       path: Mac/Info.plist
       properties:
-        CFBundleDisplayName: Marktstand
+        CFBundleDisplayName: Einkaufsliste
+        # Name in Menüleiste und Dock. PRODUCT_NAME bleibt Marktstand, sonst ändern sich Modul und Tests.
+        CFBundleName: Einkaufsliste
         CFBundleDevelopmentRegion: de
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
@@ -303,11 +305,11 @@ targets:
         CKSharingSupported: true
         ITSAppUsesNonExemptEncryption: false
         INAlternativeAppNames:
-          - INAlternativeAppName: Einkaufsliste
+          - INAlternativeAppName: Marktstand
         # Gezogene Artikel. Getrennt von Text, sonst legte ein Artikel sich beim Loslassen noch einmal an.
         UTExportedTypeDeclarations:
           - UTTypeIdentifier: dev.rubeen.marktstand.entries
-            UTTypeDescription: Artikel von Marktstand
+            UTTypeDescription: Artikel aus der Einkaufsliste
             UTTypeConformsTo: [public.data]
     scheme:
       testTargets:

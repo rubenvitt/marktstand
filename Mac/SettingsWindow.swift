@@ -32,7 +32,7 @@ private struct GeneralSettings: View {
                 Toggle(isOn: $usesHotKey) { LabeledContent("Tastenkürzel zum Hinzufügen", value: HotKey.title) }
                     .onChange(of: usesHotKey) { HotKey.shared.update() }
             } footer: {
-                Text(HotKey.shared.isTaken ? "Eine andere App benutzt dieses Kürzel schon." : "Öffnet das Eingabefeld über jeder App, solange Marktstand läuft.")
+                Text(HotKey.shared.isTaken ? "Eine andere App benutzt dieses Kürzel schon." : "Öffnet das Eingabefeld über jeder App, solange die Einkaufsliste läuft.")
             }
         }
         .formStyle(.grouped)

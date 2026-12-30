@@ -15,7 +15,7 @@ private struct SpokenError: Error, CustomLocalizedStringResourceConvertible {
     }
     // Ohne Angabe die Liste, die auch die App zeigt.
     guard let list = lists.first(where: { $0.id == SharedState.currentList }) ?? lists.first else {
-        throw SpokenError(localizedStringResource: "Öffne Marktstand einmal, dann gibt es eine Liste.")
+        throw SpokenError(localizedStringResource: "Öffne die Einkaufsliste einmal, dann gibt es eine Liste.")
     }
     return list
 }
@@ -90,7 +90,7 @@ struct StartShoppingIntent: AppIntent {
 }
 #endif
 
-/// Jeder Satz braucht den Namen der App. „Einkaufsliste“ ist ihr zweiter Name (`INAlternativeAppNames`).
+/// Jeder Satz braucht den Namen der App („Einkaufsliste“). Der frühere Name „Marktstand“ gilt weiter (`INAlternativeAppNames`).
 struct MarktstandShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(
@@ -99,7 +99,6 @@ struct MarktstandShortcuts: AppShortcutsProvider {
                 "Setz etwas auf die \(.applicationName)",
                 "Schreib etwas auf die \(.applicationName)",
                 "Etwas auf die \(.applicationName)",
-                "Setz etwas auf die Einkaufsliste in \(.applicationName)",
                 "Setz etwas auf \(\.$list) in \(.applicationName)",
             ],
             shortTitle: "Artikel hinzufügen", systemImageName: "plus")
@@ -108,7 +107,6 @@ struct MarktstandShortcuts: AppShortcutsProvider {
             phrases: [
                 "Was steht auf der \(.applicationName)",
                 "Lies die \(.applicationName) vor",
-                "Was steht auf der Einkaufsliste in \(.applicationName)",
                 "Was muss ich einkaufen laut \(.applicationName)",
                 "Was steht auf \(\.$list) in \(.applicationName)",
             ],

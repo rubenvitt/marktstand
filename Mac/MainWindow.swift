@@ -56,7 +56,7 @@ struct MainWindow: View {
         }
         .searchable(text: $window.search, placement: .toolbar, prompt: "In dieser Liste")
         .searchFocused($focus, equals: .search)
-        .navigationTitle(window.list?.state.name ?? "Marktstand")
+        .navigationTitle(window.list?.state.name ?? "Einkaufsliste")
         .toolbar(removing: .title)
         .focusedSceneValue(\.listWindow, window)
         .focusedSceneValue(\.listSelection, $listID)

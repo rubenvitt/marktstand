@@ -72,14 +72,14 @@ struct ListProvider: AppIntentTimelineProvider {
             }
             guard let (glance, tripEnd) = result else {
                 return (WidgetEntry(content: .hint(
-                    chosen == nil ? "Öffne Marktstand und lege eine Liste an." : "Diese Liste gibt es nicht mehr. Wähle im Widget eine andere.")), nil)
+                    chosen == nil ? "Öffne die Einkaufsliste und lege eine Liste an." : "Diese Liste gibt es nicht mehr. Wähle im Widget eine andere.")), nil)
             }
             return (WidgetEntry(content: .glance(glance)), tripEnd)
         } catch StoreError.databaseNotReady, StoreError.databaseTooNew {
             // Die App lädt das Widget neu, sobald sie die Datenbank angelegt oder umgebaut hat.
-            return (WidgetEntry(content: .hint("Öffne Marktstand einmal, dann steht hier deine Liste.")), nil)
+            return (WidgetEntry(content: .hint("Öffne die Einkaufsliste einmal, dann steht hier deine Liste.")), nil)
         } catch {
-            return (WidgetEntry(content: .hint("Deine Liste ist gerade nicht lesbar. Öffne Marktstand.")), soon)
+            return (WidgetEntry(content: .hint("Deine Liste ist gerade nicht lesbar. Öffne die Einkaufsliste.")), soon)
         }
     }
 }

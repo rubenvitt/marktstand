@@ -44,13 +44,13 @@ struct QuickAdd: View {
                 }
                 Text(countText(window.openCount)).font(.callout).foregroundStyle(.secondary)
                 if showsList {
-                    Button("Marktstand öffnen", systemImage: "macwindow") {
+                    Button("Einkaufsliste öffnen", systemImage: "macwindow") {
                         openWindow(id: MainWindow.id, value: window.list?.id ?? "")
                         NSApp.activate()
                     }
                     .labelStyle(.iconOnly)
                     .buttonStyle(.borderless)
-                    .help("Marktstand öffnen")
+                    .help("Einkaufsliste öffnen")
                 }
             }
             .padding([.horizontal, .top], 14)

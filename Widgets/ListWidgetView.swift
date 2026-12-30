@@ -289,7 +289,7 @@ private struct HintView: View {
 
     var body: some View {
         switch family {
-        case .accessoryInline: Label("Marktstand öffnen", systemImage: "cart")
+        case .accessoryInline: Label("Einkaufsliste öffnen", systemImage: "cart")
         case .accessoryCircular:
             ZStack {
                 AccessoryWidgetBackground()

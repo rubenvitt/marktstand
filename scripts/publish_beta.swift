@@ -8,7 +8,7 @@ import Foundation
 
 let bundleID = "dev.rubeen.marktstand"
 let groupName = "Öffentlich"
-let whatToTest = "Neue Testversion von Marktstand. Bitte probiere Listen, Einkaufsmodus und Widgets aus und melde, was hakt."
+let whatToTest = "Neue Testversion der Einkaufsliste. Bitte probiere Listen, Einkaufsmodus und Widgets aus und melde, was hakt."
 
 func fail(_ message: String) -> Never {
     print("::error::\(message)")

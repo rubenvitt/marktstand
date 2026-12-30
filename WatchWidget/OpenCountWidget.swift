@@ -37,7 +37,7 @@ private struct OpenCountView: View {
             HStack(spacing: 10) {
                 Image(systemName: "basket").font(.title2).widgetAccentable()
                 VStack(alignment: .leading) {
-                    Text("Marktstand").font(.headline).widgetAccentable()
+                    Text("Einkaufsliste").font(.headline).widgetAccentable()
                     Text(text)
                 }
                 Spacer(minLength: 0)
